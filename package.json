@@ -1,0 +1,9 @@
+{
+  "name": "huachuan-mantang",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "《花串满堂》国风悬挂花绳拉链分类小游戏",
+  "scripts": {
+    "start": "npx serve ."
+  }
+}
