@@ -1,4 +1,4 @@
-// 《花串满堂》AAA Core Game Engine v2.2 — 18 Base64 ArtCraft Sprites (Sculpted Pavilion Plaque, Order Medallion Slots, Dragon Crossbar & Brass Clasps)
+// 《花串满堂》AAA Core Game Engine v2.3 — Taut High-Damped Rope Physics, Vertical Weight-Bounce & 18 Base64 ArtCraft Sprites
 
 import { CONFIG, CHARM_MAP, FORTUNE_SLIPS } from './config.js';
 import { ASSETS, preloadAssets, loadedImages } from './assets.js';
@@ -107,8 +107,8 @@ class HuachuanGame {
 
   getLayout() {
     const count = this.state ? this.state.ropes.length : 5;
-    const rackY = 221; // exact center of sculpted velvet order plaque inside ui_pavilion_beam
-    const beamY = 306; // sculpted dragon-finial lacquer crossbar
+    const rackY = 221;
+    const beamY = 306;
     const sidePad = count >= 7 ? 54 : count === 6 ? 62 : 76;
     const usableW = this.W - sidePad * 2;
     const spacing = count > 1 ? usableW / (count - 1) : 0;
@@ -136,10 +136,11 @@ class HuachuanGame {
     const angle = rope ? rope.swayAngle : 0;
     const pullX = rope ? rope.pullX * (dist / layout.ropeLength) : 0;
     const pullY = rope ? rope.pullY * (dist / layout.ropeLength) * 0.45 : 0;
+    const sagY = rope ? (rope.sagY || 0) * (dist / layout.ropeLength) : 0;
     const beadOffY = rope && rope.beads[beadIdx] ? rope.beads[beadIdx].offsetY || 0 : 0;
     return {
       x: this.getRopeX(ropeIdx, layout) + Math.sin(angle) * dist + pullX,
-      y: layout.beamY + Math.cos(angle) * dist + pullY + beadOffY,
+      y: layout.beamY + Math.cos(angle) * dist + pullY + sagY + beadOffY,
     };
   }
 
@@ -151,6 +152,8 @@ class HuachuanGame {
       beads: r.beads.map(attachBeadPhysics),
       pullX: 0,
       pullY: 0,
+      sagY: 0,
+      sagVel: 0,
       tasselAngle: 0,
       tasselVel: 0,
       zipping: false,
@@ -171,7 +174,7 @@ class HuachuanGame {
     this.ui.deadlockModal.classList.add('hidden');
 
     this.state.ropes.forEach((r, i) => {
-      r.swayVel = (i % 2 === 0 ? 1 : -1) * (1.8 + i * 0.16);
+      r.swayVel = (i % 2 === 0 ? 1 : -1) * 0.35;
       r.beads.forEach((b, k) => {
         b.offsetY = -28 - k * 10;
         b.velY = 0;
@@ -193,6 +196,8 @@ class HuachuanGame {
         swayVel: 0,
         pullX: 0,
         pullY: 0,
+        sagY: 0,
+        sagVel: 0,
         tasselAngle: 0,
         tasselVel: 0,
         zipping: false,
@@ -263,7 +268,7 @@ class HuachuanGame {
 
       if (rope.lockedByColor) {
         sfx.play('invalid');
-        rope.swayVel += 7.5;
+        rope.swayVel += 1.1;
         this.showToast(`凑齐 1 串【${CHARM_MAP[rope.lockedByColor]?.name || '指定花串'}】即可解开红绳封印`);
         return;
       }
@@ -280,7 +285,8 @@ class HuachuanGame {
       const cluster = getMovableCluster(rope);
       if (cluster) {
         sfx.play('pick', 30);
-        rope.swayVel += (x < this.getRopeX(ropeIdx) ? -1 : 1) * 3.8;
+        rope.swayVel += (x < this.getRopeX(ropeIdx) ? -1 : 1) * 0.18;
+        rope.sagVel += 45;
         for (let k = cluster.startIndex; k < rope.beads.length; k++) {
           rope.beads[k].scaleX = 1.18;
           rope.beads[k].scaleY = 0.84;
@@ -321,8 +327,8 @@ class HuachuanGame {
       if (srcRope && this.dragging.moved) {
         const dx = x - this.getRopeX(this.dragging.fromIdx);
         const dy = y - (this.getLayout().beamY + 260);
-        srcRope.pullX = Math.max(-44, Math.min(44, dx * 0.28));
-        srcRope.pullY = Math.max(-18, Math.min(28, dy * 0.14));
+        srcRope.pullX = Math.max(-16, Math.min(16, dx * 0.12));
+        srcRope.pullY = Math.max(-8, Math.min(14, dy * 0.08));
       }
 
       const targetIdx = this.hitTestRope(x, y);
@@ -333,7 +339,7 @@ class HuachuanGame {
         canMove(this.state.ropes, this.dragging.fromIdx, targetIdx).ok
       ) {
         if (this.dragging.hoverToIdx !== targetIdx) {
-          this.state.ropes[targetIdx].swayVel += (x > this.getRopeX(targetIdx) ? -2.2 : 2.2);
+          this.state.ropes[targetIdx].swayVel += (x > this.getRopeX(targetIdx) ? -0.22 : 0.22);
         }
         this.dragging.hoverToIdx = targetIdx;
       } else {
@@ -348,9 +354,7 @@ class HuachuanGame {
 
       const srcRope = this.state.ropes[drag.fromIdx];
       if (srcRope) {
-        srcRope.swayVel += -srcRope.pullX * 0.14;
-        srcRope.pullX = 0;
-        srcRope.pullY = 0;
+        srcRope.swayVel += -srcRope.pullX * 0.015;
       }
 
       if (drag.moved) {
@@ -413,7 +417,8 @@ class HuachuanGame {
 
     sfx.play('zipWhoosh', 36);
     const dir = toIdx > fromIdx ? 1 : -1;
-    src.swayVel -= dir * 6.5;
+    src.swayVel -= dir * 0.45;
+    src.sagVel -= 40;
 
     const now = performance.now();
     const startDstLen = dst.beads.length;
@@ -479,8 +484,9 @@ class HuachuanGame {
 
     const charm = CHARM_MAP[flight.color];
     sfx.playBeadSnap(flight.stepIndex, this.combo);
-    dst.swayVel += flight.dir * (CONFIG.ropeImpulseOnSnap * 0.55);
-    dst.tasselVel += flight.dir * 12;
+    dst.swayVel = Math.max(-1.6, Math.min(1.6, dst.swayVel + flight.dir * CONFIG.ropeImpulseOnSnap));
+    dst.sagVel += 95;
+    dst.tasselVel = Math.max(-3.5, Math.min(3.5, dst.tasselVel + flight.dir * 2.2));
     this.vfx.spawnSnapBurst(flight.endPos.x, flight.endPos.y, charm.palette);
     this.vfx.triggerShake(CONFIG.shakeSnapAmp, 85);
 
@@ -515,7 +521,8 @@ class HuachuanGame {
 
     rope.beads = [];
     rope.zipping = false;
-    rope.swayVel += (ropeIdx % 2 === 0 ? 1 : -1) * CONFIG.ropeImpulseOnCollect * 0.55;
+    rope.swayVel += (ropeIdx % 2 === 0 ? 1 : -1) * CONFIG.ropeImpulseOnCollect;
+    rope.sagVel -= 75;
     if (rope.restrictedColor === colorId) rope.restrictedColor = null;
 
     this.zippingBouquets.push({
@@ -536,7 +543,7 @@ class HuachuanGame {
       if (r.lockedByColor === colorId) {
         r.lockedByColor = null;
         const pos = this.getBeadPos(idx, 1, layout);
-        r.swayVel += 11;
+        r.swayVel += 1.0;
         sfx.play('unlockRope', 50);
         this.vfx.spawnMysteryReveal(pos.x, pos.y);
         this.vfx.spawnFloatingText(pos.x, pos.y, '红绳解封!', '#FFD54F', 20);
@@ -596,7 +603,7 @@ class HuachuanGame {
     if (this.state.ropes.length >= CONFIG.maxRopes) { this.showToast('花架已挂满 8 根金丝绳啦'); return; }
     if (!free) { if (this.boosters.extraRope > 0) this.boosters.extraRope--; else this.showToast('模拟激励视频：已加挂 1 根金丝空绳！'); }
     this.saveSnapshot();
-    this.state.ropes.push({ beads: [], lockedByColor: null, restrictedColor: null, swayAngle: 0.28, swayVel: -7, pullX: 0, pullY: 0, tasselAngle: 0, tasselVel: 0, zipping: false });
+    this.state.ropes.push({ beads: [], lockedByColor: null, restrictedColor: null, swayAngle: 0.04, swayVel: -0.7, pullX: 0, pullY: 0, sagY: 0, sagVel: 60, tasselAngle: 0, tasselVel: 0, zipping: false });
     sfx.play('booster');
     const layout = this.getLayout(), newX = this.getRopeX(this.state.ropes.length - 1, layout);
     this.vfx.spawnMysteryReveal(newX, layout.beamY + 120);
@@ -619,7 +626,7 @@ class HuachuanGame {
       let idx = 0;
       this.state.ropes.forEach((r) => {
         for (let k = 0; k < r.beads.length; k++) { r.beads[k].color = bag[idx++]; r.beads[k].scaleX = 1.2; r.beads[k].scaleY = 0.82; }
-        r.swayVel += (Math.random() - 0.5) * 12;
+        r.swayVel += (Math.random() - 0.5) * 1.2;
       });
       sfx.play('booster'); this.showToast('已重新洗牌布局！');
     }
@@ -636,14 +643,36 @@ class HuachuanGame {
 
   updateSimulation(dt, now) {
     if (this.state) {
-      for (const r of this.state.ropes) {
-        const acc = -CONFIG.ropeSpringStiffness * r.swayAngle - (1 - CONFIG.ropeSpringDamping) * 18 * r.swayVel;
+      for (let rIdx = 0; rIdx < this.state.ropes.length; rIdx++) {
+        const r = this.state.ropes[rIdx];
+        // Taut, heavily damped angular spring (settles cleanly in ~0.3s, never drifts)
+        const acc = -CONFIG.ropeSpringStiffness * r.swayAngle - CONFIG.ropeSpringDamping * r.swayVel;
         r.swayVel += acc * dt;
-        r.swayAngle = Math.max(-0.32, Math.min(0.32, r.swayAngle + r.swayVel * dt));
+        r.swayAngle = Math.max(-CONFIG.ropeMaxAngle, Math.min(CONFIG.ropeMaxAngle, r.swayAngle + r.swayVel * dt));
+        if (Math.abs(r.swayAngle) < 0.0005 && Math.abs(r.swayVel) < 0.005) {
+          r.swayAngle = 0;
+          r.swayVel = 0;
+        }
 
-        const tAcc = -220 * (r.tasselAngle - r.swayAngle * 1.4) - 7 * r.tasselVel;
+        // Smooth decay of drag pull when not actively dragging this rope
+        const isDraggingThis = this.dragging && this.dragging.moved && this.dragging.fromIdx === rIdx;
+        if (!isDraggingThis) {
+          const decay = Math.exp(-16 * dt);
+          r.pullX *= decay;
+          r.pullY *= decay;
+          if (Math.abs(r.pullX) < 0.1) r.pullX = 0;
+          if (Math.abs(r.pullY) < 0.1) r.pullY = 0;
+        }
+
+        // Crisp vertical weight-bounce spring (authentic silk-cord tug on bead land)
+        const sagAcc = -320 * (r.sagY || 0) - 24 * (r.sagVel || 0);
+        r.sagVel = (r.sagVel || 0) + sagAcc * dt;
+        r.sagY = Math.max(-8, Math.min(16, (r.sagY || 0) + r.sagVel * dt));
+
+        // Gentle secondary silk tassel lag
+        const tAcc = -190 * (r.tasselAngle - r.swayAngle * 1.8) - 14 * r.tasselVel;
         r.tasselVel += tAcc * dt;
-        r.tasselAngle += r.tasselVel * dt;
+        r.tasselAngle = Math.max(-0.18, Math.min(0.18, r.tasselAngle + r.tasselVel * dt));
 
         for (const b of r.beads) {
           const sxAcc = -320 * (b.scaleX - 1) - 16 * b.velScaleX;
@@ -850,7 +879,7 @@ class HuachuanGame {
       const anchorX = this.getRopeX(rIdx, layout);
       const anchorY = layout.beamY;
       const endX = anchorX + Math.sin(rope.swayAngle) * layout.ropeLength + rope.pullX;
-      const endY = anchorY + Math.cos(rope.swayAngle) * layout.ropeLength + rope.pullY * 0.45;
+      const endY = anchorY + Math.cos(rope.swayAngle) * layout.ropeLength + rope.pullY * 0.45 + (rope.sagY || 0);
       const midX = (anchorX + endX) / 2 + rope.pullX * 0.35;
       const midY = (anchorY + endY) / 2;
 
