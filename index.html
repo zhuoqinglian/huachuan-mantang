@@ -35,49 +35,131 @@
     }
     #game-canvas { display: block; width: 100%; height: 100%; touch-action: none; }
 
-    /* Top Lacquer-Gold Bar */
+    /* === AAA Imperial Cloisonné Top HUD === */
     .hud-top {
-      position: absolute; top: 0; left: 0; right: 0; height: 64px;
-      padding: 10px 14px 6px;
-      background: linear-gradient(180deg, rgba(22, 4, 7, 0.92) 0%, rgba(22, 4, 7, 0.55) 75%, rgba(22, 4, 7, 0) 100%);
-      display: flex; align-items: center; justify-content: space-between;
-      pointer-events: none; z-index: 6;
+      position: absolute; top: 0; left: 0; right: 0; height: 74px;
+      padding: 4px 10px 0;
+      background: linear-gradient(180deg, rgba(18, 3, 6, 0.94) 0%, rgba(24, 5, 9, 0.62) 66%, rgba(24, 5, 9, 0) 100%);
+      display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 6px;
+      pointer-events: none; z-index: 8;
     }
-    .hud-group { display: flex; align-items: center; gap: 7px; }
-    .hud-pill {
+    .hud-left { display: flex; align-items: center; justify-content: flex-start; padding-left: 8px; }
+    .hud-right { display: flex; align-items: center; justify-content: flex-end; gap: 5px; }
+
+    /* Recessed Carved Lacquer Capsules with Overlapping 2.5D Painted Emblems */
+    .hud-capsule {
+      pointer-events: auto; position: relative;
+      background: linear-gradient(180deg, #430a10 0%, #240408 55%, #160205 100%);
+      border: 1.5px solid rgba(245, 204, 106, 0.8);
+      border-radius: 10px 14px 14px 10px;
+      box-shadow:
+        0 4px 12px rgba(0, 0, 0, 0.62),
+        inset 0 1px 0 rgba(255, 232, 163, 0.3),
+        inset 0 -2px 4px rgba(0, 0, 0, 0.55);
+      display: flex; align-items: center;
+    }
+    .hud-capsule.progress-capsule {
+      padding: 3px 10px 4px 29px; min-width: 86px;
+    }
+    .hud-capsule.coin-capsule {
+      padding: 4px 9px 4px 25px; min-width: 66px; margin-left: 6px;
+    }
+    .hud-emblem-overlap {
+      position: absolute; pointer-events: none;
+      filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.78));
+    }
+    .hud-emblem-overlap.flower-ico {
+      width: 38px; height: 38px; left: -12px; top: 50%; transform: translateY(-50%);
+      object-fit: contain;
+    }
+    .hud-emblem-overlap.coin-ico {
+      width: 34px; height: 34px; left: -10px; top: 44%; transform: translateY(-50%);
+      object-fit: contain;
+    }
+    .hud-prog-meta {
+      display: flex; flex-direction: column; align-items: center; gap: 2px; width: 100%;
+    }
+    .hud-val {
+      font-size: 12.5px; font-weight: 900; color: var(--gold-bright);
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9); line-height: 1.05;
+      white-space: nowrap;
+    }
+    .hud-prog-track {
+      width: 48px; height: 4px; border-radius: 999px;
+      background: rgba(12, 2, 4, 0.85);
+      border: 0.5px solid rgba(245, 204, 106, 0.35);
+      overflow: hidden;
+    }
+    .hud-prog-fill {
+      height: 100%; width: 0%; border-radius: 999px;
+      background: linear-gradient(90deg, #f59e0b 0%, #ffe082 65%, #fff8dc 100%);
+      box-shadow: 0 0 6px rgba(255, 224, 130, 0.75);
+      transition: width 0.38s cubic-bezier(0.22, 1.2, 0.36, 1);
+    }
+
+    /* Center Sculpted Imperial Level Signboard Plaque (匾额) */
+    .hud-center {
+      display: flex; align-items: center; justify-content: center;
       pointer-events: auto;
-      background: linear-gradient(180deg, rgba(72, 16, 20, 0.94), rgba(34, 6, 10, 0.96));
-      border: 1.5px solid rgba(245, 204, 106, 0.62);
-      border-radius: 999px; padding: 5px 11px;
-      display: flex; align-items: center; gap: 6px;
-      box-shadow: 0 4px 12px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,232,163,0.22);
-      font-size: 13px; font-weight: 800; color: var(--gold-bright);
     }
-    .hud-pill svg { width: 15px; height: 15px; flex-shrink: 0; }
-    .hud-center { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+    .hud-plaque-wrap {
+      position: relative; width: 196px; max-width: 42vw;
+      filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.78));
+    }
+    .hud-plaque-wrap img {
+      display: block; width: 100%; height: auto;
+    }
+    .hud-plaque-text {
+      position: absolute; inset: 27% 15% 13% 15%;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      text-align: center; pointer-events: none;
+    }
     .level-title {
-      font-size: 17px; font-weight: 900; color: var(--gold-bright);
-      text-shadow: 0 2px 8px rgba(0,0,0,0.9); letter-spacing: 2px;
+      font-family: "Songti SC", "STSong", "Noto Serif SC", serif;
+      font-size: 14.5px; font-weight: 900; letter-spacing: 2px; line-height: 1.1;
+      background: linear-gradient(180deg, #fffdf0 0%, #ffe082 58%, #f59e0b 100%);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 1.5px 2px rgba(26, 3, 5, 0.98));
+      white-space: nowrap;
     }
     .stage-tag {
-      font-size: 10px; font-weight: 700; padding: 1px 10px; border-radius: 999px;
-      background: linear-gradient(90deg, rgba(142, 22, 22, 0.92), rgba(183, 28, 28, 0.92));
-      border: 1px solid rgba(245, 204, 106, 0.55); color: #fff3d6; letter-spacing: 0.5px;
+      font-size: 8.5px; font-weight: 800; letter-spacing: 0.4px; line-height: 1.15;
+      color: rgba(255, 236, 184, 0.92); margin-top: 1px;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95);
+      white-space: nowrap;
     }
     .stage-tag.super-hard {
-      background: linear-gradient(90deg, #b71c1c, #ef6c00);
-      box-shadow: 0 0 14px rgba(255, 111, 0, 0.75);
+      color: #ffd180;
+      text-shadow: 0 0 8px rgba(255, 111, 0, 0.95), 0 1px 2px #000;
     }
+
+    /* Sculpted Imperial Gold-Fretwork Circular Medallion Buttons */
     .icon-btn {
-      pointer-events: auto; width: 34px; height: 34px; border-radius: 50%;
-      background: linear-gradient(180deg, #5e1419, #2b060a);
-      border: 1.5px solid rgba(245, 204, 106, 0.68); color: var(--gold);
-      cursor: pointer; display: flex; align-items: center; justify-content: center;
-      box-shadow: 0 4px 10px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,232,163,0.25);
-      transition: transform 0.12s ease;
+      pointer-events: auto; position: relative;
+      width: 35px; height: 35px; border-radius: 50%;
+      background: transparent; border: none; padding: 0;
+      color: var(--gold-bright); cursor: pointer;
+      display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+      transition: transform 0.12s ease, filter 0.15s ease;
     }
-    .icon-btn svg { width: 17px; height: 17px; }
-    .icon-btn:active { transform: scale(0.9); }
+    .icon-btn .btn-bezel-art {
+      position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain;
+      filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.72));
+      pointer-events: none;
+    }
+    .icon-btn svg {
+      position: relative; z-index: 2; width: 14.5px; height: 14.5px;
+      filter: drop-shadow(0 1px 2px rgba(20, 2, 4, 0.95));
+    }
+    .icon-btn:hover { filter: brightness(1.1); }
+    .icon-btn:active { transform: scale(0.89); }
+
+    @keyframes coinPop {
+      0% { transform: scale(1); }
+      45% { transform: scale(1.18); }
+      100% { transform: scale(1); }
+    }
+    .coin-bump { animation: coinPop 0.34s cubic-bezier(0.22, 1.4, 0.36, 1); }
 
     #hud-combo {
       position: absolute; top: 266px; right: 20px;
@@ -147,6 +229,7 @@
       100% { transform: translateY(0) scale(1); opacity: 1; }
     }
 
+    /* Rotating Golden Sunburst behind Victory Crest */
     .victory-sunburst {
       position: absolute; top: -54px; left: 50%; width: 320px; height: 320px;
       transform: translateX(-50%);
@@ -162,6 +245,7 @@
     }
     @keyframes sunSpin { to { transform: translateX(-50%) rotate(360deg); } }
 
+    /* Sculpted Imperial Crest Banner overlapping top of panel */
     .victory-crest-wrap {
       position: absolute; top: -18px; left: 50%; transform: translateX(-50%);
       width: 348px; z-index: 4; pointer-events: none;
@@ -177,6 +261,7 @@
       font-family: "Songti SC", "STSong", "Noto Serif SC", serif;
     }
 
+    /* Royal Lacquer Carved Panel Body */
     .victory-panel {
       position: relative; width: 100%; z-index: 2;
       background: linear-gradient(180deg, #4b0d14 0%, #2a060b 55%, #1c0307 100%);
@@ -195,6 +280,7 @@
       color: rgba(255, 224, 130, 0.85); margin-bottom: 10px;
     }
 
+    /* Harvested Bouquet Trophy Row */
     .victory-flowers {
       display: flex; align-items: center; justify-content: center; gap: 6px;
       margin: 0 auto 12px; min-height: 48px;
@@ -214,6 +300,7 @@
       100% { transform: scale(1) rotate(0deg); opacity: 1; }
     }
 
+    /* Unrolled Imperial Parchment Fortune Scroll */
     .scroll-stage {
       position: relative; width: 100%; margin: 2px auto 14px;
       filter: drop-shadow(0 8px 16px rgba(0, 0, 0, 0.6));
@@ -244,6 +331,7 @@
       font-family: "Songti SC", "STSong", "Noto Serif SC", serif;
     }
 
+    /* 3-Column Lacquer-Gold Stat Plaques */
     .stat-grid {
       display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
       margin-bottom: 16px;
@@ -258,6 +346,7 @@
     .stat-val { font-size: 16px; font-weight: 900; color: #ffe8a3; }
     .stat-val.coin { color: #ffd54f; text-shadow: 0 0 10px rgba(255, 213, 79, 0.45); }
 
+    /* Imperial CTA Buttons with Animated Glossy Sheen */
     .btn-row { display: flex; flex-direction: column; gap: 9px; }
     .btn-primary {
       position: relative; overflow: hidden;
@@ -289,6 +378,7 @@
     .btn-secondary:hover { border-color: #ffe8a3; }
     .btn-secondary:active { transform: scale(0.97); }
 
+    /* Deadlock Royal Card */
     .modal-card {
       width: 100%; max-width: 344px;
       background: linear-gradient(180deg, #520f15 0%, #240509 100%);
@@ -316,40 +406,47 @@
   <div id="stage-shell">
     <canvas id="game-canvas"></canvas>
 
+    <!-- Top AAA Imperial Cloisonné HUD -->
     <div class="hud-top">
-      <div class="hud-pill" title="已成花串进度">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M12 3c2 3 4 4 4 7a4 4 0 1 1-8 0c0-3 2-4 4-7Z" fill="#ff8a80" stroke="#f5cc6a"/>
-          <path d="M12 14v7M8 18c2-1 6-1 8 0" stroke="#f5cc6a" stroke-linecap="round"/>
-        </svg>
-        <span id="hud-orders">0 / 3</span>
+      <div class="hud-left">
+        <div class="hud-capsule progress-capsule" title="已成花串进度">
+          <img id="img-hud-flower" class="hud-emblem-overlap flower-ico" alt="花串进度" />
+          <div class="hud-prog-meta">
+            <span id="hud-orders" class="hud-val">0 / 3</span>
+            <div class="hud-prog-track"><div id="hud-progress-fill" class="hud-prog-fill"></div></div>
+          </div>
+        </div>
       </div>
 
       <div class="hud-center">
-        <div id="hud-level" class="level-title">第 1 关</div>
-        <div id="hud-stage" class="stage-tag">初入花肆 · 新手教学</div>
+        <div class="hud-plaque-wrap">
+          <img id="img-hud-level-plaque" alt="关卡匾额" />
+          <div class="hud-plaque-text">
+            <div id="hud-level" class="level-title">第 1 关</div>
+            <div id="hud-stage" class="stage-tag">初入花肆 · 新手教学</div>
+          </div>
+        </div>
       </div>
 
-      <div class="hud-group">
-        <div class="hud-pill" title="吉运币">
-          <svg viewBox="0 0 24 24" fill="none">
-            <circle cx="12" cy="12" r="9.5" fill="#f9a825" stroke="#ffe8a3" stroke-width="1.8"/>
-            <rect x="9" y="9" width="6" height="6" rx="1" fill="#5d3a00" stroke="#ffe8a3" stroke-width="1.2"/>
-          </svg>
-          <span id="hud-coins">120</span>
+      <div class="hud-right">
+        <div id="hud-coin-capsule" class="hud-capsule coin-capsule" title="吉运币">
+          <img id="img-hud-coin" class="hud-emblem-overlap coin-ico" alt="吉运币" />
+          <span id="hud-coins" class="hud-val">120</span>
         </div>
         <button id="btn-mute" class="icon-btn" title="音效开关" aria-label="音效开关">
-          <svg id="ico-sound-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="rgba(245,204,106,0.25)"/>
+          <img class="btn-bezel-art" alt="" />
+          <svg id="ico-sound-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="rgba(255,232,163,0.35)"/>
             <path d="M15.54 8.46a5 5 0 0 1 0 7.07M19.07 4.93a10 10 0 0 1 0 14.14"/>
           </svg>
-          <svg id="ico-sound-off" class="hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <svg id="ico-sound-off" class="hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
             <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
             <line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/>
           </svg>
         </button>
         <button id="btn-restart" class="icon-btn" title="重开本关" aria-label="重开本关">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <img class="btn-bezel-art" alt="" />
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
             <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>
           </svg>
         </button>
@@ -359,6 +456,7 @@
     <div id="hud-combo" class="hidden">2 连串!</div>
     <div id="toast" class="hidden"></div>
 
+    <!-- Bottom Carved Lacquer Booster Deck -->
     <div class="booster-dock">
       <div class="booster-bar">
         <button id="booster-hint" class="booster-btn">
