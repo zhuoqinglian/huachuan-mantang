@@ -1,7 +1,7 @@
-// 《花串满堂》AAA Core Game Engine v2 — Full-Frame Composition, Per-Bead Spring Physics, Elastic Catenary Ropes & 3-Phase Bouquet Zip
+// 《花串满堂》AAA Core Game Engine v2.1 — 15 Base64 ArtCraft Sprites, Elastic Catenary Ropes, Per-Bead Spring Physics & 3-Phase Bouquet Zip
 
 import { CONFIG, CHARM_MAP, FORTUNE_SLIPS } from './config.js';
-import { preloadAssets, loadedImages } from './assets.js';
+import { ASSETS, preloadAssets, loadedImages } from './assets.js';
 import { sfx } from './sfx.js';
 import { VFXEngine } from './vfx.js';
 import { generateLevel, getMovableCluster, canMove, findBestMove, isRopeComplete } from './levelGen.js';
@@ -15,7 +15,7 @@ function attachBeadPhysics(bead) {
     velScaleY: 0,
     offsetY: 0,
     velY: 0,
-    flipT: 1, // < 1 animates 3D horizontal reveal flip
+    flipT: 1,
     inFlight: false,
   };
 }
@@ -43,8 +43,8 @@ class HuachuanGame {
     this.dragging = null;
     this.hintArc = null;
     this.flyingBeads = [];
-    this.zippingBouquets = []; // 3-phase: tighten -> launch -> slam into rack
-    this.rackSlotPulse = []; // per-slot flash animation
+    this.zippingBouquets = [];
+    this.rackSlotPulse = [];
     this.modalOpen = false;
 
     this.ui = {
@@ -80,9 +80,23 @@ class HuachuanGame {
     this.resize();
     window.addEventListener('resize', () => this.resize());
     await preloadAssets();
+    this.bindBoosterArt();
     this.bindEvents();
     this.startLevel(1);
     requestAnimationFrame((t) => this.loop(t));
+  }
+
+  bindBoosterArt() {
+    const map = [
+      ['ico-booster-hint', ASSETS.icon_hint],
+      ['ico-booster-undo', ASSETS.icon_undo],
+      ['ico-booster-rope', ASSETS.icon_rope],
+      ['ico-booster-reveal', ASSETS.icon_reveal],
+    ];
+    for (const [id, uri] of map) {
+      const el = document.getElementById(id);
+      if (el && uri) el.src = uri;
+    }
   }
 
   resize() {
@@ -91,7 +105,6 @@ class HuachuanGame {
     this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
   }
 
-  // Rebalanced 9:16 AAA layout — fills frame harmoniously from top pavilion to bottom lacquer dock
   getLayout() {
     const count = this.state ? this.state.ropes.length : 5;
     const rackY = 186;
@@ -100,9 +113,9 @@ class HuachuanGame {
     const usableW = this.W - sidePad * 2;
     const spacing = count > 1 ? usableW / (count - 1) : 0;
     const beadSize = count >= 7 ? 70 : count === 6 ? 78 : 88;
-    const beadGap = 104; // spacious, legible vertical rhythm filling y=276..810
+    const beadGap = 104;
     const topOffset = 72;
-    const ropeLength = topOffset + (CONFIG.beadsPerRope - 1) * beadGap + 98; // ~482px -> ends at y=758 cleanly above dock!
+    const ropeLength = topOffset + (CONFIG.beadsPerRope - 1) * beadGap + 98;
     return { rackY, beamY, sidePad, spacing, beadSize, beadGap, topOffset, ropeLength };
   }
 
@@ -157,7 +170,6 @@ class HuachuanGame {
     this.ui.victoryModal.classList.add('hidden');
     this.ui.deadlockModal.classList.add('hidden');
 
-    // Graceful entrance wave across ropes & beads
     this.state.ropes.forEach((r, i) => {
       r.swayVel = (i % 2 === 0 ? 1 : -1) * (1.8 + i * 0.16);
       r.beads.forEach((b, k) => {
@@ -256,7 +268,6 @@ class HuachuanGame {
         return;
       }
 
-      // Tap-to-zip if another rope is selected
       if (this.selectedRope !== -1 && this.selectedRope !== ropeIdx) {
         const check = canMove(this.state.ropes, this.selectedRope, ropeIdx);
         if (check.ok) {
@@ -270,7 +281,6 @@ class HuachuanGame {
       if (cluster) {
         sfx.play('pick', 30);
         rope.swayVel += (x < this.getRopeX(ropeIdx) ? -1 : 1) * 3.8;
-        // Squash-pop feedback on pickup!
         for (let k = cluster.startIndex; k < rope.beads.length; k++) {
           rope.beads[k].scaleX = 1.18;
           rope.beads[k].scaleY = 0.84;
@@ -307,7 +317,6 @@ class HuachuanGame {
         this.dragging.moved = true;
       }
 
-      // Elastic catenary pull on source rope while dragging!
       const srcRope = this.state.ropes[this.dragging.fromIdx];
       if (srcRope && this.dragging.moved) {
         const dx = x - this.getRopeX(this.dragging.fromIdx);
@@ -337,7 +346,6 @@ class HuachuanGame {
       const drag = this.dragging;
       this.dragging = null;
 
-      // Twang release on source rope!
       const srcRope = this.state.ropes[drag.fromIdx];
       if (srcRope) {
         srcRope.swayVel += -srcRope.pullX * 0.14;
@@ -354,7 +362,6 @@ class HuachuanGame {
             return;
           }
         }
-        // Snap-back squash on cancel
         sfx.play('invalid', 50);
         if (srcRope) {
           for (let k = drag.cluster.startIndex; k < srcRope.beads.length; k++) {
@@ -419,7 +426,6 @@ class HuachuanGame {
       movedBeads.push({ bead: src.beads.pop(), startPos });
     }
 
-    // Reserve slots & launch crisp staggered zipper flights
     movedBeads.forEach((item, k) => {
       const targetSlot = startDstLen + k;
       const endPos = this.getBeadPos(toIdx, targetSlot, layout);
@@ -441,11 +447,10 @@ class HuachuanGame {
       });
     });
 
-    // 3D horizontal flip reveal for uncovered ? mystery bead!
     if (src.beads.length > 0 && src.beads[src.beads.length - 1].hidden) {
       const tip = src.beads[src.beads.length - 1];
       tip.hidden = false;
-      tip.flipT = 0; // animate 0 -> 1
+      tip.flipT = 0;
       const tipPos = this.getBeadPos(fromIdx, src.beads.length - 1, layout);
       sfx.play('mysteryReveal', 40);
       this.vfx.spawnMysteryReveal(tipPos.x, tipPos.y);
@@ -458,13 +463,11 @@ class HuachuanGame {
     if (dst && dst.beads[flight.targetSlot]) {
       const landed = dst.beads[flight.targetSlot];
       landed.inFlight = false;
-      // AAA Impact Squash & Stretch!
       landed.scaleX = 1.28;
       landed.scaleY = 0.74;
       landed.offsetY = 12;
       landed.velY = -120;
 
-      // Clack ripple through every bead above it on the rope!
       for (let i = 0; i < flight.targetSlot; i++) {
         const b = dst.beads[i];
         const falloff = 1 / (flight.targetSlot - i + 0.6);
@@ -490,7 +493,6 @@ class HuachuanGame {
     }
   }
 
-  // 3-Phase AAA Bouquet Sequence: 1) Zip-Tighten (150ms) -> 2) Hit-Stop + Golden Burst -> 3) Arc Slam into Top Medallion
   startBouquetZipSequence(ropeIdx) {
     const rope = this.state.ropes[ropeIdx];
     const colorId = rope.beads[0].color;
@@ -511,7 +513,6 @@ class HuachuanGame {
     const centerPos = this.getBeadPos(ropeIdx, 1.5, layout);
     const rackPos = this.getRackSlotPos(slotIdx);
 
-    // Clear logical rope immediately so player can keep playing seamlessly!
     rope.beads = [];
     rope.zipping = false;
     rope.swayVel += (ropeIdx % 2 === 0 ? 1 : -1) * CONFIG.ropeImpulseOnCollect * 0.55;
@@ -531,7 +532,6 @@ class HuachuanGame {
       charm,
     });
 
-    // Unlock sealed red-silk ropes waiting on this color
     this.state.ropes.forEach((r, idx) => {
       if (r.lockedByColor === colorId) {
         r.lockedByColor = null;
@@ -572,7 +572,6 @@ class HuachuanGame {
     this.ui.victoryModal.classList.remove('hidden');
   }
 
-  // --- Boosters ---
   useHint() {
     sfx.unlock();
     const move = findBestMove(this.state.ropes);
@@ -627,7 +626,6 @@ class HuachuanGame {
     this.syncHUD();
   }
 
-  // --- 60fps Loop ---
   loop(now) {
     const rawDt = Math.min(0.05, (now - this.lastFrameTime) / 1000);
     this.lastFrameTime = now;
@@ -639,17 +637,14 @@ class HuachuanGame {
   updateSimulation(dt, now) {
     if (this.state) {
       for (const r of this.state.ropes) {
-        // Primary rope spring
         const acc = -CONFIG.ropeSpringStiffness * r.swayAngle - (1 - CONFIG.ropeSpringDamping) * 18 * r.swayVel;
         r.swayVel += acc * dt;
         r.swayAngle = Math.max(-0.32, Math.min(0.32, r.swayAngle + r.swayVel * dt));
 
-        // Secondary pendulum tassel physics
         const tAcc = -220 * (r.tasselAngle - r.swayAngle * 1.4) - 7 * r.tasselVel;
         r.tasselVel += tAcc * dt;
         r.tasselAngle += r.tasselVel * dt;
 
-        // Per-bead squash-and-stretch & vertical settle spring!
         for (const b of r.beads) {
           const sxAcc = -320 * (b.scaleX - 1) - 16 * b.velScaleX;
           b.velScaleX += sxAcc * dt;
@@ -681,7 +676,6 @@ class HuachuanGame {
       }
     }
 
-    // 3-phase bouquet completion update
     for (let i = this.zippingBouquets.length - 1; i >= 0; i--) {
       const z = this.zippingBouquets[i];
       const elapsed = now - z.startTime;
@@ -708,7 +702,6 @@ class HuachuanGame {
     ctx.clearRect(0, 0, this.W, this.H);
     ctx.translate(this.vfx.shakeOffset[0], this.vfx.shakeOffset[1]);
 
-    // 1. Courtyard Background with cinematic warm vignette
     if (loadedImages.bg_courtyard) {
       ctx.drawImage(loadedImages.bg_courtyard, 0, 0, this.W, this.H);
       const grad = ctx.createLinearGradient(0, 0, 0, this.H);
@@ -721,13 +714,9 @@ class HuachuanGame {
     }
 
     this.vfx.drawAmbient(ctx, this.W, this.H);
-
-    // 2. Framed Chinese Silk-Lacquer Stage Panel (eliminates floating void & grounds the ropes!)
     this.drawStagePanel(ctx);
-
     this.vfx.drawLayer(ctx, 'back');
 
-    // 3. Carved Pavilion Roof + Dedicated Recessed Order Tray
     if (loadedImages.ui_pavilion_beam) {
       const bw = 534;
       const bh = (loadedImages.ui_pavilion_beam.height / loadedImages.ui_pavilion_beam.width) * bw;
@@ -751,7 +740,6 @@ class HuachuanGame {
     const layout = this.getLayout();
     const x = 16, y = layout.beamY - 12, w = this.W - 32, h = 576;
     ctx.save();
-    // Translucent dark-plum silk curtain behind hanging ropes so glossy flowers pop!
     const bgGrad = ctx.createLinearGradient(0, y, 0, y + h);
     bgGrad.addColorStop(0, 'rgba(30, 8, 13, 0.72)');
     bgGrad.addColorStop(0.5, 'rgba(22, 6, 11, 0.58)');
@@ -761,7 +749,6 @@ class HuachuanGame {
     ctx.roundRect(x, y, w, h, 20);
     ctx.fill();
 
-    // Double golden filigree border
     ctx.strokeStyle = 'rgba(245, 204, 106, 0.42)';
     ctx.lineWidth = 2;
     ctx.stroke();
@@ -772,7 +759,6 @@ class HuachuanGame {
     ctx.roundRect(x + 6, y + 6, w - 12, h - 12, 15);
     ctx.stroke();
 
-    // Subtle decorative corner cloud accents
     const corners = [
       [x + 14, y + 14, 1, 1],
       [x + w - 14, y + 14, -1, 1],
@@ -799,7 +785,6 @@ class HuachuanGame {
     const trayX = (this.W - trayW) / 2;
     const trayY = this.getLayout().rackY - trayH / 2;
 
-    // Dedicated dark-lacquer medallion bar so orders read with 100% clarity
     ctx.save();
     const g = ctx.createLinearGradient(0, trayY, 0, trayY + trayH);
     g.addColorStop(0, 'rgba(66, 14, 18, 0.94)');
@@ -831,7 +816,6 @@ class HuachuanGame {
         const s = 42 * (1 + pulse * 0.25);
         if (img) ctx.drawImage(img, x - s / 2, y - s / 2, s, s);
       } else {
-        // Subtle lotus silhouette inside empty slot
         ctx.fillStyle = 'rgba(245, 204, 106, 0.16)';
         ctx.beginPath();
         ctx.arc(x, y, 7, 0, Math.PI * 2);
@@ -845,7 +829,6 @@ class HuachuanGame {
   drawRopesAndBeads(ctx, now) {
     const layout = this.getLayout();
 
-    // Ornate carved lacquer crossbar with brass rivets
     ctx.save();
     const barGrad = ctx.createLinearGradient(0, layout.beamY - 12, 0, layout.beamY + 12);
     barGrad.addColorStop(0, '#8e2020');
@@ -871,7 +854,6 @@ class HuachuanGame {
       const isSelected = this.selectedRope === rIdx;
       const isHoverTarget = this.dragging && this.dragging.hoverToIdx === rIdx;
 
-      // Warm golden spotlight column behind active/target rope
       if (isHoverTarget || isSelected) {
         ctx.save();
         const spot = ctx.createLinearGradient(0, anchorY, 0, endY + 24);
@@ -884,7 +866,6 @@ class HuachuanGame {
         ctx.restore();
       }
 
-      // Braided crimson-and-gold silk cord
       ctx.save();
       ctx.strokeStyle = 'rgba(15, 3, 5, 0.55)';
       ctx.lineWidth = 9;
@@ -895,14 +876,12 @@ class HuachuanGame {
       ctx.lineWidth = 6;
       ctx.beginPath(); ctx.moveTo(anchorX, anchorY); ctx.quadraticCurveTo(midX, midY, endX, endY); ctx.stroke();
 
-      // Braided gold dashed thread wrap
       ctx.strokeStyle = 'rgba(255, 224, 130, 0.72)';
       ctx.lineWidth = 2;
       ctx.setLineDash([6, 6]);
       ctx.beginPath(); ctx.moveTo(anchorX, anchorY); ctx.quadraticCurveTo(midX, midY, endX, endY); ctx.stroke();
       ctx.setLineDash([]);
 
-      // 4 subtle golden capacity knot markers along the silk rope!
       for (let s = 0; s < CONFIG.beadsPerRope; s++) {
         const sp = this.getBeadPos(rIdx, s, layout);
         ctx.fillStyle = 'rgba(245, 204, 106, 0.35)';
@@ -911,7 +890,6 @@ class HuachuanGame {
         ctx.fill();
       }
 
-      // Ornate carved brass top clasp ring
       ctx.fillStyle = rope.restrictedColor ? CHARM_MAP[rope.restrictedColor].color : '#ffd54f';
       ctx.strokeStyle = '#5d3a00';
       ctx.lineWidth = 2.5;
@@ -919,26 +897,30 @@ class HuachuanGame {
       ctx.fillStyle = '#3b0a0e';
       ctx.beginPath(); ctx.arc(anchorX, anchorY, 4, 0, Math.PI * 2); ctx.fill();
 
-      // Layered swinging Chinese silk tassel at bottom
+      // Painted Base64 crimson silk tassel swinging with pendulum physics
       ctx.translate(endX, endY);
       ctx.rotate(rope.tasselAngle * 0.65);
-      // Red silk fringe strands
-      for (let t = -2; t <= 2; t++) {
-        ctx.strokeStyle = t % 2 === 0 ? '#d32f2f' : '#ff5252';
-        ctx.lineWidth = 2.2;
-        ctx.beginPath();
-        ctx.moveTo(t * 1.6, 5);
-        ctx.lineTo(t * 3.4, 28 + (2 - Math.abs(t)) * 3);
-        ctx.stroke();
+      if (loadedImages.prop_tassel) {
+        ctx.shadowColor = 'rgba(10, 2, 4, 0.55)';
+        ctx.shadowBlur = 8;
+        ctx.shadowOffsetY = 4;
+        ctx.drawImage(loadedImages.prop_tassel, -17, -6, 34, 76);
+      } else {
+        for (let t = -2; t <= 2; t++) {
+          ctx.strokeStyle = t % 2 === 0 ? '#d32f2f' : '#ff5252';
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.moveTo(t * 1.6, 5);
+          ctx.lineTo(t * 3.4, 28 + (2 - Math.abs(t)) * 3);
+          ctx.stroke();
+        }
+        ctx.fillStyle = '#ffd54f';
+        ctx.strokeStyle = '#7c4d00';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.arc(0, 2, 6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       }
-      // Golden bead cap on tassel
-      ctx.fillStyle = '#ffd54f';
-      ctx.strokeStyle = '#7c4d00';
-      ctx.lineWidth = 1.5;
-      ctx.beginPath(); ctx.arc(0, 2, 6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       ctx.restore();
 
-      // Ghost preview silhouette on hovered valid target rope!
       if (isHoverTarget && this.dragging) {
         const free = CONFIG.beadsPerRope - rope.beads.length;
         const previewCount = Math.min(this.dragging.cluster.count, free);
@@ -951,7 +933,6 @@ class HuachuanGame {
         ctx.restore();
       }
 
-      // Locked red-silk seal badge
       if (rope.lockedByColor) {
         const c = CHARM_MAP[rope.lockedByColor];
         const sealY = anchorY + 185;
@@ -963,16 +944,20 @@ class HuachuanGame {
         const lockImg = loadedImages[c.assetKey];
         if (lockImg) { ctx.globalAlpha = 0.72; ctx.drawImage(lockImg, anchorX - 22, sealY - 22, 44, 44); }
         ctx.globalAlpha = 1;
-        // Crisp custom SVG-style golden padlock
-        ctx.strokeStyle = '#ffe082'; ctx.lineWidth = 2.5;
-        ctx.beginPath(); ctx.arc(anchorX, sealY + 4, 7, Math.PI, 0); ctx.stroke();
-        ctx.fillStyle = '#f9a825';
-        ctx.beginPath(); ctx.roundRect(anchorX - 10, sealY + 4, 20, 14, 3); ctx.fill();
+        if (loadedImages.prop_lock_seal) {
+          ctx.shadowColor = 'rgba(0, 0, 0, 0.6)';
+          ctx.shadowBlur = 8;
+          ctx.drawImage(loadedImages.prop_lock_seal, anchorX - 24, sealY - 2, 48, 36);
+        } else {
+          ctx.strokeStyle = '#ffe082'; ctx.lineWidth = 2.5;
+          ctx.beginPath(); ctx.arc(anchorX, sealY + 4, 7, Math.PI, 0); ctx.stroke();
+          ctx.fillStyle = '#f9a825';
+          ctx.beginPath(); ctx.roundRect(anchorX - 10, sealY + 4, 20, 14, 3); ctx.fill();
+        }
         ctx.restore();
         return;
       }
 
-      // Draw beads with per-bead squash/stretch & 3D flip reveal!
       const movable = getMovableCluster(rope);
       rope.beads.forEach((bead, bIdx) => {
         if (bead.inFlight) return;
@@ -989,7 +974,6 @@ class HuachuanGame {
           sy *= 1.08;
         }
 
-        // 3D horizontal flip animation when ? mystery bead uncovers
         let spriteKey = bead.hidden ? 'mystery' : bead.color;
         if (bead.flipT < 1) {
           const flipScaleX = Math.abs(Math.cos(bead.flipT * Math.PI));
@@ -1031,7 +1015,6 @@ class HuachuanGame {
       const x = inv * inv * f.startPos.x + 2 * inv * ease * ctrlX + ease * ease * f.endPos.x;
       const y = inv * inv * f.startPos.y + 2 * inv * ease * ctrlY + ease * ease * f.endPos.y;
 
-      // Glowing golden ribbon arc trail
       ctx.save();
       ctx.strokeStyle = 'rgba(255, 224, 130, 0.52)';
       ctx.lineWidth = 4.5 * (1 - t * 0.5);
@@ -1044,13 +1027,11 @@ class HuachuanGame {
     }
   }
 
-  // 3-Phase AAA Bouquet Animation: 4 beads zip tight -> golden glow -> launch into top medallion
   drawZippingBouquets(ctx, now) {
     const layout = this.getLayout();
     for (const z of this.zippingBouquets) {
       const elapsed = now - z.startTime;
       if (elapsed < z.tightenDur) {
-        // Phase 1: Zip tightly together toward center
         const t = elapsed / z.tightenDur;
         const ease = t * t * (3 - 2 * t);
         for (const p of z.beadStartPositions) {
@@ -1059,7 +1040,6 @@ class HuachuanGame {
           this.drawCharmSprite(ctx, z.color, x, y, layout.beadSize * (1 + ease * 0.12));
         }
       } else {
-        // Phase 3: Launch glowing bouquet cluster up to exact medallion slot
         const t = Math.min(1, (elapsed - z.tightenDur) / z.launchDur);
         const ease = 1 - Math.pow(1 - t, 3);
         const x = z.centerPos.x + (z.rackPos.x - z.centerPos.x) * ease;

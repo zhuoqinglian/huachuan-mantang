@@ -1,93 +1,114 @@
-// Base64 Embedded Vector Art Assets (Zero-Dependency Out-of-the-Box + ArtCraft WebP Pipeline Compatible)
-// Run `python3 tools/pack_assets.py` to upgrade any asset slot with ArtCraft-rendered WebP Base64 sprites.
+// 《花串满堂》15-Asset Base64 Data URI Bank
+// Zero-dependency Base64 encoded assets out of the box; run `python3 tools/pack_assets.py`
+// to hot-swap ArtCraft desktop WebP cutouts into WebP Base64 Data URIs.
 
-function svgToBase64(svg) {
-  const utf8 = unescape(encodeURIComponent(svg.trim()));
-  return `data:image/svg+xml;base64,${btoa(utf8)}`;
+function toBase64Svg(svg) {
+  return 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(svg.trim())));
 }
 
-function makeFlowerCharm(cOuter, cMid, cCore, petals = 8) {
-  let petalSvg = '';
+function makeEnamelFlower(outer, mid, inner, petals = 8) {
+  let p = '';
   for (let i = 0; i < petals; i++) {
-    const rot = (360 / petals) * i;
-    petalSvg += `<ellipse cx="80" cy="46" rx="17" ry="30" fill="url(#g)" stroke="#f5cc6a" stroke-width="2.6" transform="rotate(${rot} 80 86)"/>`;
+    const a = (i * 360) / petals;
+    p += `<ellipse cx="64" cy="28" rx="15" ry="25" fill="${outer}" stroke="#f5cc6a" stroke-width="2.2" transform="rotate(${a} 64 64)"/>`;
+    p += `<ellipse cx="64" cy="36" rx="9" ry="16" fill="${mid}" opacity="0.85" transform="rotate(${a + 180 / petals} 64 64)"/>`;
   }
-  return svgToBase64(`
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160">
-      <defs>
-        <radialGradient id="g" cx="45%" cy="35%" r="65%">
-          <stop offset="0%" stop-color="${cMid}"/>
-          <stop offset="100%" stop-color="${cOuter}"/>
-        </radialGradient>
-        <radialGradient id="core" cx="40%" cy="35%" r="60%">
-          <stop offset="0%" stop-color="#fff8e1"/>
-          <stop offset="55%" stop-color="#ffd54f"/>
-          <stop offset="100%" stop-color="${cCore}"/>
-        </radialGradient>
-      </defs>
-      <circle cx="80" cy="18" r="10" fill="none" stroke="#f5cc6a" stroke-width="5"/>
-      ${petalSvg}
-      <circle cx="80" cy="86" r="22" fill="url(#core)" stroke="#f5cc6a" stroke-width="3.5"/>
-      <ellipse cx="73" cy="78" rx="7" ry="4" fill="rgba(255,255,255,0.55)" transform="rotate(-25 73 78)"/>
+  return toBase64Svg(`
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+      <defs><radialGradient id="g" cx="35%" cy="30%"><stop offset="0%" stop-color="#fff8dc"/><stop offset="50%" stop-color="${inner}"/><stop offset="100%" stop-color="${outer}"/></radialGradient></defs>
+      ${p}
+      <circle cx="64" cy="64" r="19" fill="url(#g)" stroke="#ffe8a3" stroke-width="3"/>
+      <circle cx="58" cy="57" r="5" fill="#fff" opacity="0.55"/>
     </svg>
   `);
 }
 
-export const ASSETS_DATA = {
-  bg_courtyard: svgToBase64(`
+export const ASSETS = {
+  bg_courtyard: toBase64Svg(`
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 960">
       <defs>
         <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="#191636"/>
-          <stop offset="48%" stop-color="#4e263b"/>
-          <stop offset="78%" stop-color="#a85645"/>
-          <stop offset="100%" stop-color="#2c1218"/>
+          <stop offset="0%" stop-color="#1b0916"/><stop offset="45%" stop-color="#3c1522"/><stop offset="100%" stop-color="#1a060b"/>
         </linearGradient>
-        <radialGradient id="glow" cx="50%" cy="62%" r="48%">
-          <stop offset="0%" stop-color="rgba(255,204,112,0.55)"/>
-          <stop offset="100%" stop-color="rgba(255,204,112,0)"/>
+        <radialGradient id="glow" cx="50%" cy="35%" r="55%">
+          <stop offset="0%" stop-color="#ffb74d" stop-opacity="0.32"/><stop offset="100%" stop-color="#000" stop-opacity="0"/>
         </radialGradient>
       </defs>
       <rect width="540" height="960" fill="url(#sky)"/>
       <rect width="540" height="960" fill="url(#glow)"/>
-      <circle cx="90" cy="195" r="26" fill="#ff7043" opacity="0.85"/>
-      <circle cx="452" cy="175" r="30" fill="#ff5722" opacity="0.85"/>
-      <circle cx="150" cy="340" r="16" fill="#ffab40" opacity="0.5"/>
-      <circle cx="395" cy="310" r="18" fill="#ffab40" opacity="0.45"/>
-      <path d="M0 720 L540 720 L540 960 L0 960 Z" fill="#2d1419" opacity="0.72"/>
+      <circle cx="110" cy="220" r="24" fill="#ff9800" opacity="0.25"/>
+      <circle cx="430" cy="250" r="30" fill="#ff7043" opacity="0.22"/>
+      <path d="M0 780 Q270 730 540 780 L540 960 L0 960 Z" fill="#21090e"/>
     </svg>
   `),
-  charm_peony: makeFlowerCharm('#b71c1c', '#ff5252', '#ff8f00', 8),
-  charm_sunflower: makeFlowerCharm('#e65100', '#ffd54f', '#6d4c41', 12),
-  charm_hydrangea: makeFlowerCharm('#0d47a1', '#42a5f5', '#80d8ff', 8),
-  charm_lotus: makeFlowerCharm('#1b5e20', '#4caf50', '#c8e6c9', 8),
-  charm_orchid: makeFlowerCharm('#4a148c', '#ab47bc', '#f3e5f5', 6),
-  charm_persimmon: makeFlowerCharm('#bf360c', '#ff7043', '#ffcc80', 5),
-  charm_mystery: svgToBase64(`
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160">
-      <defs>
-        <radialGradient id="orb" cx="38%" cy="32%" r="68%">
-          <stop offset="0%" stop-color="#3e3530"/>
-          <stop offset="65%" stop-color="#1a1210"/>
-          <stop offset="100%" stop-color="#090505"/>
-        </radialGradient>
-      </defs>
-      <circle cx="80" cy="80" r="64" fill="url(#orb)" stroke="#f5cc6a" stroke-width="6"/>
-      <circle cx="80" cy="80" r="52" fill="none" stroke="rgba(245,204,106,0.5)" stroke-width="2" stroke-dasharray="8 6"/>
-      <text x="80" y="102" text-anchor="middle" font-size="68" font-weight="900" fill="#ffd54f" font-family="serif">?</text>
-    </svg>
-  `),
-  ui_pavilion_beam: svgToBase64(`
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 165">
+  ui_pavilion_beam: toBase64Svg(`
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 180">
       <defs>
         <linearGradient id="roof" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="#c62828"/>
-          <stop offset="100%" stop-color="#5d0e11"/>
+          <stop offset="0%" stop-color="#d89b32"/><stop offset="45%" stop-color="#8b1d1d"/><stop offset="100%" stop-color="#3c080b"/>
         </linearGradient>
       </defs>
-      <path d="M12 68 Q135 28 270 18 Q405 28 528 68 L502 92 L38 92 Z" fill="url(#roof)" stroke="#f5cc6a" stroke-width="4"/>
-      <rect x="44" y="92" width="452" height="58" rx="10" fill="rgba(52,10,14,0.88)" stroke="#f5cc6a" stroke-width="3"/>
-      <circle cx="270" cy="38" r="12" fill="#ffd54f"/>
+      <path d="M8 42 Q270 -8 532 42 L505 86 L35 86 Z" fill="url(#roof)" stroke="#ffe082" stroke-width="4"/>
+      <rect x="44" y="86" width="452" height="68" rx="12" fill="#4a0e13" stroke="#f5cc6a" stroke-width="3"/>
+      <path d="M24 152 H516" stroke="#ffd54f" stroke-width="5" stroke-linecap="round"/>
+    </svg>
+  `),
+  charm_peony: makeEnamelFlower('#c62828', '#ff5252', '#ffd54f', 10),
+  charm_sunflower: makeEnamelFlower('#f9a825', '#ffeb3b', '#8d4e00', 12),
+  charm_hydrangea: makeEnamelFlower('#1565c0', '#64b5f6', '#e3f2fd', 8),
+  charm_lotus: makeEnamelFlower('#2e7d32', '#66bb6a', '#fff59d', 8),
+  charm_orchid: makeEnamelFlower('#7b1fa2', '#ce93d8', '#fce4ec', 6),
+  charm_persimmon: makeEnamelFlower('#e65100', '#ff9800', '#ffe082', 8),
+  charm_mystery: toBase64Svg(`
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+      <defs><radialGradient id="m" cx="35%" cy="30%"><stop offset="0%" stop-color="#7e57c2"/><stop offset="100%" stop-color="#28104a"/></radialGradient></defs>
+      <circle cx="64" cy="64" r="52" fill="url(#m)" stroke="#f5cc6a" stroke-width="5"/>
+      <circle cx="64" cy="64" r="42" fill="none" stroke="#ffe082" stroke-width="1.5" stroke-dasharray="6 5"/>
+      <text x="64" y="82" text-anchor="middle" font-size="56" font-weight="900" fill="#ffe8a3" font-family="serif">?</text>
+    </svg>
+  `),
+  icon_hint: toBase64Svg(`
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+      <defs><radialGradient id="l" cx="50%" cy="50%"><stop offset="0%" stop-color="#fff9c4"/><stop offset="65%" stop-color="#ffb300"/><stop offset="100%" stop-color="#b71c1c"/></radialGradient></defs>
+      <path d="M64 12 V26 M36 32 L64 20 L92 32 L84 86 H44 Z" fill="url(#l)" stroke="#ffe082" stroke-width="4" stroke-linejoin="round"/>
+      <path d="M64 86 V114 M54 102 H74" stroke="#f5cc6a" stroke-width="5" stroke-linecap="round"/>
+    </svg>
+  `),
+  icon_undo: toBase64Svg(`
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+      <path d="M52 24 L20 52 L52 78 V60 C78 60 92 70 92 86 C92 96 82 104 68 104 H42" fill="none" stroke="#ffe082" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M52 24 L20 52 L52 78 V60 C78 60 92 70 92 86 C92 96 82 104 68 104 H42" fill="none" stroke="#2e7d32" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+  `),
+  icon_rope: toBase64Svg(`
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+      <circle cx="64" cy="64" r="38" fill="none" stroke="#f5cc6a" stroke-width="10"/>
+      <path d="M32 64 C32 32 96 32 96 64 C96 96 32 96 32 64 Z" fill="none" stroke="#c62828" stroke-width="11"/>
+      <path d="M64 24 V104 M24 64 H104" stroke="#e53935" stroke-width="9" stroke-linecap="round"/>
+      <circle cx="64" cy="64" r="10" fill="#ffe082"/>
+    </svg>
+  `),
+  icon_reveal: toBase64Svg(`
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+      <circle cx="64" cy="56" r="38" fill="#1a237e" stroke="#f5cc6a" stroke-width="6"/>
+      <path d="M32 56 Q64 28 96 56 Q64 84 32 56 Z" fill="#e1f5fe" stroke="#ffe082" stroke-width="3"/>
+      <circle cx="64" cy="56" r="12" fill="#1976d2"/><circle cx="68" cy="52" r="4" fill="#fff"/>
+      <path d="M64 94 V118" stroke="#f5cc6a" stroke-width="9" stroke-linecap="round"/>
+    </svg>
+  `),
+  prop_tassel: toBase64Svg(`
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 160">
+      <path d="M40 4 V28" stroke="#d32f2f" stroke-width="6" stroke-linecap="round"/>
+      <polygon points="40,22 56,38 40,54 24,38" fill="#f5cc6a" stroke="#7c4d00" stroke-width="3"/>
+      <path d="M28 50 L18 152 M34 52 L29 156 M40 52 V158 M46 52 L51 156 M52 50 L62 152" stroke="#c62828" stroke-width="6" stroke-linecap="round"/>
+      <path d="M36 52 L32 146 M44 52 L48 146" stroke="#ff5252" stroke-width="2.5" stroke-linecap="round"/>
+    </svg>
+  `),
+  prop_lock_seal: toBase64Svg(`
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 96">
+      <path d="M32 42 V28 C32 14 96 14 96 28 V42" fill="none" stroke="#ffd54f" stroke-width="10" stroke-linecap="round"/>
+      <rect x="18" y="38" width="92" height="48" rx="14" fill="#b71c1c" stroke="#f5cc6a" stroke-width="5"/>
+      <path d="M36 62 Q50 48 64 62 T92 62" fill="none" stroke="#ffe082" stroke-width="4" stroke-linecap="round"/>
     </svg>
   `),
 };
@@ -95,15 +116,15 @@ export const ASSETS_DATA = {
 export const loadedImages = {};
 
 export function preloadAssets() {
+  const entries = Object.entries(ASSETS);
   return Promise.all(
-    Object.entries(ASSETS_DATA).map(
-      ([k, s]) =>
-        new Promise((resolve) => {
-          const img = new Image();
-          img.onload = () => { loadedImages[k] = img; resolve(); };
-          img.onerror = () => resolve();
-          img.src = s;
-        })
+    entries.map(([key, src]) =>
+      new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => { loadedImages[key] = img; resolve(); };
+        img.onerror = () => resolve();
+        img.src = src;
+      })
     )
   );
 }

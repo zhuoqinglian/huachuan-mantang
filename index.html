@@ -107,14 +107,15 @@
       position: relative;
       background: linear-gradient(180deg, #5d1419 0%, #31070b 65%, #220407 100%);
       border: 1.5px solid rgba(245, 204, 106, 0.72);
-      border-radius: 14px; padding: 9px 4px 7px; color: var(--cream);
+      border-radius: 14px; padding: 6px 4px 6px; color: var(--cream);
       display: flex; flex-direction: column; align-items: center; gap: 4px; cursor: pointer;
       box-shadow: 0 6px 16px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,235,180,0.3);
       transition: transform 0.12s ease, border-color 0.15s ease;
     }
     .booster-btn:hover { border-color: #ffe8a3; }
     .booster-btn:active { transform: scale(0.92) translateY(2px); }
-    .booster-btn svg { width: 22px; height: 22px; color: var(--gold-bright); filter: drop-shadow(0 2px 4px rgba(0,0,0,0.5)); }
+    .booster-btn .b-art { width: 38px; height: 38px; object-fit: contain; filter: drop-shadow(0 3px 6px rgba(0,0,0,0.65)); transition: transform 0.14s ease; }
+    .booster-btn:hover .b-art { transform: scale(1.08) translateY(-1px); }
     .booster-btn .b-name { font-size: 11px; font-weight: 800; color: #ffecb3; letter-spacing: 0.5px; }
     .booster-btn .b-count {
       position: absolute; top: -7px; right: -5px;
@@ -168,7 +169,7 @@
   <div id="stage-shell">
     <canvas id="game-canvas"></canvas>
 
-    <!-- Top AAA Lacquer HUD (Custom Gold SVGs, zero system emoji) -->
+    <!-- Top AAA Lacquer HUD -->
     <div class="hud-top">
       <div class="hud-pill" title="已成花串进度">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -212,37 +213,27 @@
     <div id="hud-combo" class="hidden">2 连串!</div>
     <div id="toast" class="hidden"></div>
 
-    <!-- Bottom Carved Lacquer Booster Deck -->
+    <!-- Bottom Carved Lacquer Booster Deck (Base64 Painted Art Icons) -->
     <div class="booster-dock">
       <div class="booster-bar">
         <button id="booster-hint" class="booster-btn">
           <span class="b-count">3</span>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2Z" fill="rgba(255,213,79,0.2)"/>
-          </svg>
+          <img id="ico-booster-hint" class="b-art" alt="妙计提示" />
           <span class="b-name">妙计提示</span>
         </button>
         <button id="booster-undo" class="booster-btn">
           <span class="b-count">5</span>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>
-          </svg>
+          <img id="ico-booster-undo" class="b-art" alt="悔步撤回" />
           <span class="b-name">悔步撤回</span>
         </button>
         <button id="booster-rope" class="booster-btn">
           <span class="b-count">2</span>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="12" cy="6" r="3" fill="rgba(255,213,79,0.25)"/>
-            <path d="M12 9v11M8 14h8M12 10v8"/>
-          </svg>
+          <img id="ico-booster-rope" class="b-art" alt="+1 金丝绳" />
           <span class="b-name">+1 金丝绳</span>
         </button>
         <button id="booster-reveal" class="booster-btn">
           <span class="b-count">2</span>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" fill="rgba(255,213,79,0.18)"/>
-            <circle cx="12" cy="12" r="3" fill="#ffe8a3"/>
-          </svg>
+          <img id="ico-booster-reveal" class="b-art" alt="透视重排" />
           <span class="b-name">透视重排</span>
         </button>
       </div>
