@@ -1,12 +1,8 @@
 #!/usr/bin/env python3
 """
-ArtCraft -> Base64 WebP Asset Packer for 《花串满堂》
+ArtCraft -> Base64 WebP Asset Packer for 《花串满堂》 (18 Assets)
 Converts local PNG/JPG/WebP cutouts exported from ArtCraft desktop into a
 zero-latency, single-file `src/assets.js` Base64 Data URI module.
-
-Usage:
-  1. Place ArtCraft exports in ./art_raw/ matching the filenames in ASSET_SPECS.
-  2. Run: python3 tools/pack_assets.py
 """
 import base64
 import io
@@ -18,25 +14,28 @@ RAW_DIR = os.path.join(os.path.dirname(__file__), "..", "art_raw")
 OUT_JS = os.path.join(os.path.dirname(__file__), "..", "src", "assets.js")
 
 ASSET_SPECS = {
-    "bg_courtyard":     ("bg_courtyard.png",     (540, 960), 78, False),
-    "ui_pavilion_beam": ("ui_pavilion_beam.png", (540, 220), 82, True),
-    "charm_peony":      ("charm_peony.png",      (128, 128), 82, True),
-    "charm_sunflower":  ("charm_sunflower.png",  (128, 128), 82, True),
-    "charm_hydrangea":  ("charm_hydrangea.png",  (128, 128), 82, True),
-    "charm_lotus":      ("charm_lotus.png",      (128, 128), 82, True),
-    "charm_orchid":     ("charm_orchid.png",     (128, 128), 82, True),
-    "charm_persimmon":  ("charm_persimmon.png",  (128, 128), 82, True),
-    "charm_mystery":    ("charm_mystery.png",    (128, 128), 82, True),
-    "icon_hint":        ("icon_hint.png",        (128, 128), 82, True),
-    "icon_undo":        ("icon_undo.png",        (128, 128), 82, True),
-    "icon_rope":        ("icon_rope.png",        (128, 128), 82, True),
-    "icon_reveal":      ("icon_reveal.png",      (128, 128), 82, True),
-    "prop_tassel":      ("prop_tassel.png",      (88, 156),  80, True),
-    "prop_lock_seal":   ("prop_lock_seal.png",   (128, 104), 82, True),
+    "bg_courtyard":     ("bg_courtyard.png",     (540, 960), 78, False, False),
+    "ui_pavilion_beam": ("ui_pavilion_beam.png", (540, 260), 84, True,  True),
+    "ui_order_slot":    ("ui_order_slot.png",    (128, 128), 84, True,  False),
+    "ui_crossbar_beam": ("ui_crossbar_beam.png", (540, 120), 84, True,  True),
+    "ui_rope_clasp":    ("ui_rope_clasp.png",    (96,  96),  84, True,  True),
+    "charm_peony":      ("charm_peony.png",      (128, 128), 82, True,  False),
+    "charm_sunflower":  ("charm_sunflower.png",  (128, 128), 82, True,  False),
+    "charm_hydrangea":  ("charm_hydrangea.png",  (128, 128), 82, True,  False),
+    "charm_lotus":      ("charm_lotus.png",      (128, 128), 82, True,  False),
+    "charm_orchid":     ("charm_orchid.png",     (128, 128), 82, True,  False),
+    "charm_persimmon":  ("charm_persimmon.png",  (128, 128), 82, True,  False),
+    "charm_mystery":    ("charm_mystery.png",    (128, 128), 82, True,  False),
+    "icon_hint":        ("icon_hint.png",        (128, 128), 82, True,  False),
+    "icon_undo":        ("icon_undo.png",        (128, 128), 82, True,  False),
+    "icon_rope":        ("icon_rope.png",        (128, 128), 82, True,  False),
+    "icon_reveal":      ("icon_reveal.png",      (128, 128), 82, True,  False),
+    "prop_tassel":      ("prop_tassel.png",      (88,  156), 80, True,  False),
+    "prop_lock_seal":   ("prop_lock_seal.png",   (128, 104), 82, True,  False),
 }
 
 
-def flood_remove_white(img: Image.Image, thresh: int = 236, soft: int = 212) -> Image.Image:
+def flood_remove_white(img: Image.Image, thresh: int = 236, soft: int = 212, interior: bool = False) -> Image.Image:
     rgba = img.convert("RGBA")
     w, h = rgba.size
     px = rgba.load()
@@ -44,18 +43,16 @@ def flood_remove_white(img: Image.Image, thresh: int = 236, soft: int = 212) -> 
     q = deque()
 
     def is_bg(r, g, b):
-        return r >= soft and g >= soft and b >= soft and (max(r, g, b) - min(r, g, b)) < 28
+        return r >= soft and g >= soft and b >= soft and (max(r, g, b) - min(r, g, b)) < 26
 
     for x in range(w):
         for y in (0, h - 1):
             if is_bg(*px[x, y][:3]):
-                visited[y][x] = True
-                q.append((x, y))
+                visited[y][x] = True; q.append((x, y))
     for y in range(h):
         for x in (0, w - 1):
             if not visited[y][x] and is_bg(*px[x, y][:3]):
-                visited[y][x] = True
-                q.append((x, y))
+                visited[y][x] = True; q.append((x, y))
 
     while q:
         cx, cy = q.popleft()
@@ -67,10 +64,15 @@ def flood_remove_white(img: Image.Image, thresh: int = 236, soft: int = 212) -> 
             alpha = int(max(0, min(255, (thresh - lum) / (thresh - soft) * 255)))
             px[cx, cy] = (r, g, b, alpha)
         for nx, ny in ((cx + 1, cy), (cx - 1, cy), (cx, cy + 1), (cx, cy - 1)):
-            if 0 <= nx < w and 0 <= ny < h and not visited[ny][nx]:
-                if is_bg(*px[nx, ny][:3]):
-                    visited[ny][nx] = True
-                    q.append((nx, ny))
+            if 0 <= nx < w and 0 <= ny < h and not visited[ny][nx] and is_bg(*px[nx, ny][:3]):
+                visited[ny][nx] = True; q.append((nx, ny))
+
+    if interior:
+        for y in range(h):
+            for x in range(w):
+                r, g, b, a = px[x, y]
+                if a > 0 and r >= 238 and g >= 238 and b >= 238 and (max(r, g, b) - min(r, g, b)) < 18:
+                    px[x, y] = (0, 0, 0, 0)
 
     bbox = rgba.getbbox()
     return rgba.crop(bbox) if bbox else rgba
@@ -78,26 +80,22 @@ def flood_remove_white(img: Image.Image, thresh: int = 236, soft: int = 212) -> 
 
 def main():
     os.makedirs(RAW_DIR, exist_ok=True)
-    lines = [
-        "// Auto-generated by tools/pack_assets.py — Base64 WebP Asset Bank",
-        "export const ASSETS = {",
-    ]
+    lines = ["// Auto-generated by tools/pack_assets.py — 18 Base64 WebP Assets", "export const ASSETS = {"]
     total_bytes = 0
-    for key, (fname, max_size, quality, cutout) in ASSET_SPECS.items():
+    for key, (fname, max_size, quality, cutout, interior) in ASSET_SPECS.items():
         path = os.path.join(RAW_DIR, fname)
         if not os.path.exists(path):
             print(f"[SKIP] Missing {path}")
             continue
         img = Image.open(path)
         if cutout and img.mode != "RGBA":
-            img = flood_remove_white(img)
+            img = flood_remove_white(img, interior=interior)
         img.thumbnail(max_size, Image.Resampling.LANCZOS)
         buf = io.BytesIO()
         img.save(buf, format="WEBP", quality=quality, method=6)
         raw = buf.getvalue()
         total_bytes += len(raw)
-        b64 = base64.b64encode(raw).decode("ascii")
-        lines.append(f"  {key}: 'data:image/webp;base64,{b64}',")
+        lines.append(f"  {key}: 'data:image/webp;base64,{base64.b64encode(raw).decode('ascii')}',")
         print(f"[PACK] {key:18s} {img.size} -> {len(raw):6d} B")
 
     lines.extend([

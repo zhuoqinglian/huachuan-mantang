@@ -1,4 +1,4 @@
-// 《花串满堂》AAA Core Game Engine v2.1 — 15 Base64 ArtCraft Sprites, Elastic Catenary Ropes, Per-Bead Spring Physics & 3-Phase Bouquet Zip
+// 《花串满堂》AAA Core Game Engine v2.2 — 18 Base64 ArtCraft Sprites (Sculpted Pavilion Plaque, Order Medallion Slots, Dragon Crossbar & Brass Clasps)
 
 import { CONFIG, CHARM_MAP, FORTUNE_SLIPS } from './config.js';
 import { ASSETS, preloadAssets, loadedImages } from './assets.js';
@@ -107,15 +107,15 @@ class HuachuanGame {
 
   getLayout() {
     const count = this.state ? this.state.ropes.length : 5;
-    const rackY = 186;
-    const beamY = 276;
-    const sidePad = count >= 7 ? 42 : count === 6 ? 50 : 64;
+    const rackY = 221; // exact center of sculpted velvet order plaque inside ui_pavilion_beam
+    const beamY = 306; // sculpted dragon-finial lacquer crossbar
+    const sidePad = count >= 7 ? 54 : count === 6 ? 62 : 76;
     const usableW = this.W - sidePad * 2;
     const spacing = count > 1 ? usableW / (count - 1) : 0;
-    const beadSize = count >= 7 ? 70 : count === 6 ? 78 : 88;
-    const beadGap = 104;
-    const topOffset = 72;
-    const ropeLength = topOffset + (CONFIG.beadsPerRope - 1) * beadGap + 98;
+    const beadSize = count >= 7 ? 68 : count === 6 ? 76 : 84;
+    const beadGap = 96;
+    const topOffset = 68;
+    const ropeLength = topOffset + (CONFIG.beadsPerRope - 1) * beadGap + 88;
     return { rackY, beamY, sidePad, spacing, beadSize, beadGap, topOffset, ropeLength };
   }
 
@@ -718,9 +718,14 @@ class HuachuanGame {
     this.vfx.drawLayer(ctx, 'back');
 
     if (loadedImages.ui_pavilion_beam) {
-      const bw = 534;
+      const bw = 528;
       const bh = (loadedImages.ui_pavilion_beam.height / loadedImages.ui_pavilion_beam.width) * bw;
-      ctx.drawImage(loadedImages.ui_pavilion_beam, (this.W - bw) / 2, 54, bw, bh);
+      ctx.save();
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
+      ctx.shadowBlur = 16;
+      ctx.shadowOffsetY = 6;
+      ctx.drawImage(loadedImages.ui_pavilion_beam, (this.W - bw) / 2, 48, bw, bh);
+      ctx.restore();
     }
 
     if (this.state) {
@@ -738,7 +743,7 @@ class HuachuanGame {
 
   drawStagePanel(ctx) {
     const layout = this.getLayout();
-    const x = 16, y = layout.beamY - 12, w = this.W - 32, h = 576;
+    const x = 18, y = layout.beamY + 4, w = this.W - 36, h = 548;
     ctx.save();
     const bgGrad = ctx.createLinearGradient(0, y, 0, y + h);
     bgGrad.addColorStop(0, 'rgba(30, 8, 13, 0.72)');
@@ -780,22 +785,8 @@ class HuachuanGame {
   drawOrderTray(ctx) {
     const total = this.state.totalOrders;
     const completed = this.state.completedOrders;
-    const trayW = Math.min(460, total * 68 + 34);
-    const trayH = 62;
-    const trayX = (this.W - trayW) / 2;
-    const trayY = this.getLayout().rackY - trayH / 2;
-
-    ctx.save();
-    const g = ctx.createLinearGradient(0, trayY, 0, trayY + trayH);
-    g.addColorStop(0, 'rgba(66, 14, 18, 0.94)');
-    g.addColorStop(1, 'rgba(30, 5, 9, 0.96)');
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.roundRect(trayX, trayY, trayW, trayH, 31);
-    ctx.fill();
-    ctx.strokeStyle = '#f5cc6a';
-    ctx.lineWidth = 2;
-    ctx.stroke();
+    const slotImg = loadedImages.ui_order_slot;
+    const baseSize = total >= 6 ? 52 : 60;
 
     for (let i = 0; i < total; i++) {
       const { x, y } = this.getRackSlotPos(i);
@@ -803,44 +794,56 @@ class HuachuanGame {
       const inFlight = this.zippingBouquets.some((z) => z.slotIdx === i);
 
       ctx.save();
-      ctx.fillStyle = 'rgba(18, 4, 7, 0.78)';
-      ctx.strokeStyle = pulse > 0 ? '#fff59d' : 'rgba(245, 204, 106, 0.52)';
-      ctx.lineWidth = pulse > 0 ? 3.5 : 1.8;
-      ctx.beginPath();
-      ctx.arc(x, y, 22 + pulse * 5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
+      if (pulse > 0) {
+        ctx.shadowColor = 'rgba(255, 224, 130, 0.9)';
+        ctx.shadowBlur = 18 * pulse;
+      }
+      const sz = baseSize * (1 + pulse * 0.14);
+      if (slotImg) {
+        ctx.drawImage(slotImg, x - sz / 2, y - sz / 2, sz, sz);
+      } else {
+        ctx.fillStyle = 'rgba(18, 4, 7, 0.78)';
+        ctx.strokeStyle = 'rgba(245, 204, 106, 0.65)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(x, y, sz * 0.42, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
 
       if (i < completed.length && !inFlight) {
         const img = loadedImages[CHARM_MAP[completed[i]].assetKey];
-        const s = 42 * (1 + pulse * 0.25);
-        if (img) ctx.drawImage(img, x - s / 2, y - s / 2, s, s);
-      } else {
-        ctx.fillStyle = 'rgba(245, 204, 106, 0.16)';
-        ctx.beginPath();
-        ctx.arc(x, y, 7, 0, Math.PI * 2);
-        ctx.fill();
+        const fs = (baseSize * 0.72) * (1 + pulse * 0.2);
+        if (img) ctx.drawImage(img, x - fs / 2, y - fs / 2, fs, fs);
       }
       ctx.restore();
     }
-    ctx.restore();
   }
 
   drawRopesAndBeads(ctx, now) {
     const layout = this.getLayout();
 
     ctx.save();
-    const barGrad = ctx.createLinearGradient(0, layout.beamY - 12, 0, layout.beamY + 12);
-    barGrad.addColorStop(0, '#8e2020');
-    barGrad.addColorStop(0.5, '#4c0d10');
-    barGrad.addColorStop(1, '#260507');
-    ctx.fillStyle = barGrad;
-    ctx.beginPath();
-    ctx.roundRect(22, layout.beamY - 11, this.W - 44, 22, 11);
-    ctx.fill();
-    ctx.strokeStyle = '#f5cc6a';
-    ctx.lineWidth = 2;
-    ctx.stroke();
+    if (loadedImages.ui_crossbar_beam) {
+      const cbw = 532;
+      const cbh = (loadedImages.ui_crossbar_beam.height / loadedImages.ui_crossbar_beam.width) * cbw;
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.65)';
+      ctx.shadowBlur = 14;
+      ctx.shadowOffsetY = 6;
+      ctx.drawImage(loadedImages.ui_crossbar_beam, (this.W - cbw) / 2, layout.beamY - cbh / 2, cbw, cbh);
+    } else {
+      const barGrad = ctx.createLinearGradient(0, layout.beamY - 12, 0, layout.beamY + 12);
+      barGrad.addColorStop(0, '#8e2020');
+      barGrad.addColorStop(0.5, '#4c0d10');
+      barGrad.addColorStop(1, '#260507');
+      ctx.fillStyle = barGrad;
+      ctx.beginPath();
+      ctx.roundRect(22, layout.beamY - 11, this.W - 44, 22, 11);
+      ctx.fill();
+      ctx.strokeStyle = '#f5cc6a';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
     ctx.restore();
 
     this.state.ropes.forEach((rope, rIdx) => {
@@ -890,14 +893,27 @@ class HuachuanGame {
         ctx.fill();
       }
 
-      ctx.fillStyle = rope.restrictedColor ? CHARM_MAP[rope.restrictedColor].color : '#ffd54f';
-      ctx.strokeStyle = '#5d3a00';
-      ctx.lineWidth = 2.5;
-      ctx.beginPath(); ctx.arc(anchorX, anchorY, 10.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#3b0a0e';
-      ctx.beginPath(); ctx.arc(anchorX, anchorY, 4, 0, Math.PI * 2); ctx.fill();
+      if (loadedImages.ui_rope_clasp) {
+        const cw = 32, ch = 36;
+        ctx.save();
+        if (rope.restrictedColor) {
+          ctx.shadowColor = CHARM_MAP[rope.restrictedColor].glow;
+          ctx.shadowBlur = 12;
+        } else {
+          ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
+          ctx.shadowBlur = 6;
+        }
+        ctx.drawImage(loadedImages.ui_rope_clasp, anchorX - cw / 2, anchorY - ch / 2 + 2, cw, ch);
+        ctx.restore();
+      } else {
+        ctx.fillStyle = rope.restrictedColor ? CHARM_MAP[rope.restrictedColor].color : '#ffd54f';
+        ctx.strokeStyle = '#5d3a00';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.arc(anchorX, anchorY, 10.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#3b0a0e';
+        ctx.beginPath(); ctx.arc(anchorX, anchorY, 4, 0, Math.PI * 2); ctx.fill();
+      }
 
-      // Painted Base64 crimson silk tassel swinging with pendulum physics
       ctx.translate(endX, endY);
       ctx.rotate(rope.tasselAngle * 0.65);
       if (loadedImages.prop_tassel) {

@@ -1,4 +1,4 @@
-// 《花串满堂》15-Asset Base64 Data URI Bank
+// 《花串满堂》18-Asset Base64 Data URI Bank
 // Zero-dependency Base64 encoded assets out of the box; run `python3 tools/pack_assets.py`
 // to hot-swap ArtCraft desktop WebP cutouts into WebP Base64 Data URIs.
 
@@ -42,15 +42,41 @@ export const ASSETS = {
     </svg>
   `),
   ui_pavilion_beam: toBase64Svg(`
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 180">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 246">
       <defs>
         <linearGradient id="roof" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="#d89b32"/><stop offset="45%" stop-color="#8b1d1d"/><stop offset="100%" stop-color="#3c080b"/>
+          <stop offset="0%" stop-color="#ffd54f"/><stop offset="45%" stop-color="#c68419"/><stop offset="100%" stop-color="#6b1518"/>
         </linearGradient>
       </defs>
-      <path d="M8 42 Q270 -8 532 42 L505 86 L35 86 Z" fill="url(#roof)" stroke="#ffe082" stroke-width="4"/>
-      <rect x="44" y="86" width="452" height="68" rx="12" fill="#4a0e13" stroke="#f5cc6a" stroke-width="3"/>
-      <path d="M24 152 H516" stroke="#ffd54f" stroke-width="5" stroke-linecap="round"/>
+      <path d="M12 68 Q270 6 528 68 L484 114 L56 114 Z" fill="url(#roof)" stroke="#ffe082" stroke-width="4"/>
+      <rect x="64" y="128" width="412" height="96" rx="18" fill="#320b18" stroke="#f5cc6a" stroke-width="5"/>
+      <rect x="74" y="138" width="392" height="76" rx="12" fill="#250712" stroke="#b88224" stroke-width="2"/>
+    </svg>
+  `),
+  ui_order_slot: toBase64Svg(`
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+      <circle cx="64" cy="64" r="58" fill="#b71c1c" stroke="#ffd54f" stroke-width="6"/>
+      <circle cx="64" cy="64" r="46" fill="#2b0714" stroke="#f5cc6a" stroke-width="3"/>
+      <path d="M64 42 C72 54 78 58 78 68 C78 76 72 82 64 82 C56 82 50 76 50 68 C50 58 56 54 64 42 Z" fill="none" stroke="rgba(245,204,106,0.45)" stroke-width="2.5"/>
+    </svg>
+  `),
+  ui_crossbar_beam: toBase64Svg(`
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 94">
+      <defs>
+        <linearGradient id="beam" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#a62222"/><stop offset="50%" stop-color="#630f12"/><stop offset="100%" stop-color="#350709"/>
+        </linearGradient>
+      </defs>
+      <rect x="34" y="22" width="472" height="50" rx="12" fill="url(#beam)" stroke="#f5cc6a" stroke-width="5"/>
+      <circle cx="28" cy="47" r="22" fill="#d49b35" stroke="#ffe8a3" stroke-width="3"/>
+      <circle cx="512" cy="47" r="22" fill="#d49b35" stroke="#ffe8a3" stroke-width="3"/>
+    </svg>
+  `),
+  ui_rope_clasp: toBase64Svg(`
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 84 96">
+      <circle cx="42" cy="54" r="30" fill="none" stroke="#c89436" stroke-width="11"/>
+      <circle cx="42" cy="54" r="30" fill="none" stroke="#ffe082" stroke-width="2.5"/>
+      <circle cx="42" cy="18" r="10" fill="#c62828" stroke="#ffd54f" stroke-width="3"/>
     </svg>
   `),
   charm_peony: makeEnamelFlower('#c62828', '#ff5252', '#ffd54f', 10),
