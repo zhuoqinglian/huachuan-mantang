@@ -1,4 +1,4 @@
-// 《花串满堂》18-Asset Base64 Data URI Bank
+// 《花串满堂》20-Asset Base64 Data URI Bank
 // Zero-dependency Base64 encoded assets out of the box; run `python3 tools/pack_assets.py`
 // to hot-swap ArtCraft desktop WebP cutouts into WebP Base64 Data URIs.
 
@@ -77,6 +77,21 @@ export const ASSETS = {
       <circle cx="42" cy="54" r="30" fill="none" stroke="#c89436" stroke-width="11"/>
       <circle cx="42" cy="54" r="30" fill="none" stroke="#ffe082" stroke-width="2.5"/>
       <circle cx="42" cy="18" r="10" fill="#c62828" stroke="#ffd54f" stroke-width="3"/>
+    </svg>
+  `),
+  ui_victory_crest: toBase64Svg(`
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 229">
+      <path d="M58 118 Q250 82 442 118 L412 178 Q250 146 88 178 Z" fill="#b71c1c" stroke="#f5cc6a" stroke-width="6"/>
+      <circle cx="250" cy="64" r="44" fill="#d49b35" stroke="#ffe8a3" stroke-width="5"/>
+      <circle cx="250" cy="64" r="22" fill="#c62828" stroke="#ffd54f" stroke-width="3"/>
+    </svg>
+  `),
+  ui_fortune_scroll: toBase64Svg(`
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 469 260">
+      <rect x="36" y="34" width="397" height="192" rx="8" fill="#8e1515" stroke="#f5cc6a" stroke-width="5"/>
+      <rect x="52" y="50" width="365" height="160" rx="4" fill="#f5e6c4" stroke="#c89436" stroke-width="3"/>
+      <rect x="14" y="20" width="24" height="220" rx="10" fill="#5c0d10" stroke="#f5cc6a" stroke-width="4"/>
+      <rect x="431" y="20" width="24" height="220" rx="10" fill="#5c0d10" stroke="#f5cc6a" stroke-width="4"/>
     </svg>
   `),
   charm_peony: makeEnamelFlower('#c62828', '#ff5252', '#ffd54f', 10),

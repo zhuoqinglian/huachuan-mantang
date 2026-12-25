@@ -1,4 +1,4 @@
-// 《花串满堂》AAA Core Game Engine v2.3 — Taut High-Damped Rope Physics, Vertical Weight-Bounce & 18 Base64 ArtCraft Sprites
+// 《花串满堂》AAA Core Game Engine v2.4 — 20 Base64 ArtCraft Sprites + Imperial Victory Ceremony
 
 import { CONFIG, CHARM_MAP, FORTUNE_SLIPS } from './config.js';
 import { ASSETS, preloadAssets, loadedImages } from './assets.js';
@@ -46,6 +46,8 @@ class HuachuanGame {
     this.zippingBouquets = [];
     this.rackSlotPulse = [];
     this.modalOpen = false;
+    this.victoryFireworksActive = false;
+    this._fwCooldown = 0;
 
     this.ui = {
       levelBadge: document.getElementById('hud-level'),
@@ -64,7 +66,11 @@ class HuachuanGame {
       victoryModal: document.getElementById('modal-victory'),
       fortuneTitle: document.getElementById('fortune-title'),
       fortuneVerse: document.getElementById('fortune-verse'),
-      victoryStats: document.getElementById('victory-stats'),
+      victoryLevelLabel: document.getElementById('victory-level-label'),
+      victoryFlowers: document.getElementById('victory-flowers'),
+      statMoves: document.getElementById('stat-moves'),
+      statCombo: document.getElementById('stat-combo'),
+      statCoins: document.getElementById('stat-coins'),
       btnNextLevel: document.getElementById('btn-next-level'),
       btnCopyFortune: document.getElementById('btn-copy-fortune'),
       deadlockModal: document.getElementById('modal-deadlock'),
@@ -92,6 +98,8 @@ class HuachuanGame {
       ['ico-booster-undo', ASSETS.icon_undo],
       ['ico-booster-rope', ASSETS.icon_rope],
       ['ico-booster-reveal', ASSETS.icon_reveal],
+      ['img-victory-crest', ASSETS.ui_victory_crest],
+      ['img-fortune-scroll', ASSETS.ui_fortune_scroll],
     ];
     for (const [id, uri] of map) {
       const el = document.getElementById(id);
@@ -170,6 +178,8 @@ class HuachuanGame {
     this.maxCombo = 0;
     this.movesCount = 0;
     this.modalOpen = false;
+    this.victoryFireworksActive = false;
+    this._fwCooldown = 0;
     this.ui.victoryModal.classList.add('hidden');
     this.ui.deadlockModal.classList.add('hidden');
 
@@ -571,11 +581,44 @@ class HuachuanGame {
 
   showVictory() {
     this.modalOpen = true;
+    this.victoryFireworksActive = true;
+    this._fwCooldown = 0.05;
     sfx.play('victory');
+
     const slip = FORTUNE_SLIPS[(this.levelNum - 1) % FORTUNE_SLIPS.length];
+    this.ui.victoryLevelLabel.textContent = `第 ${this.levelNum} 关 · ${this.state.spec.stageName}通关`;
     this.ui.fortuneTitle.textContent = slip.title;
     this.ui.fortuneVerse.textContent = slip.verse;
-    this.ui.victoryStats.textContent = `步数 ${this.movesCount} · 最高连串 ×${Math.max(1, this.maxCombo)} · 奖励 +${this.state.totalOrders * 20} 吉运币`;
+
+    if (this.ui.victoryFlowers) {
+      this.ui.victoryFlowers.innerHTML = '';
+      this.state.completedOrders.forEach((colorId, idx) => {
+        const charm = CHARM_MAP[colorId];
+        if (!charm) return;
+        const badge = document.createElement('div');
+        badge.className = 'v-flower-badge';
+        badge.style.setProperty('--i', idx);
+        const img = document.createElement('img');
+        img.src = ASSETS[charm.assetKey] || '';
+        img.alt = charm.name;
+        badge.appendChild(img);
+        this.ui.victoryFlowers.appendChild(badge);
+      });
+    }
+
+    this.ui.statMoves.textContent = `${this.movesCount}`;
+    this.ui.statCombo.textContent = `×${Math.max(1, this.maxCombo)}`;
+
+    const targetCoins = this.state.totalOrders * 20;
+    const startT = performance.now();
+    const tickCoins = (now) => {
+      const p = Math.min(1, (now - startT) / 620);
+      const eased = 1 - Math.pow(1 - p, 3);
+      this.ui.statCoins.textContent = `+${Math.round(targetCoins * eased)}`;
+      if (p < 1) requestAnimationFrame(tickCoins);
+    };
+    requestAnimationFrame(tickCoins);
+
     this.ui.victoryModal.classList.remove('hidden');
   }
 
@@ -645,7 +688,6 @@ class HuachuanGame {
     if (this.state) {
       for (let rIdx = 0; rIdx < this.state.ropes.length; rIdx++) {
         const r = this.state.ropes[rIdx];
-        // Taut, heavily damped angular spring (settles cleanly in ~0.3s, never drifts)
         const acc = -CONFIG.ropeSpringStiffness * r.swayAngle - CONFIG.ropeSpringDamping * r.swayVel;
         r.swayVel += acc * dt;
         r.swayAngle = Math.max(-CONFIG.ropeMaxAngle, Math.min(CONFIG.ropeMaxAngle, r.swayAngle + r.swayVel * dt));
@@ -654,7 +696,6 @@ class HuachuanGame {
           r.swayVel = 0;
         }
 
-        // Smooth decay of drag pull when not actively dragging this rope
         const isDraggingThis = this.dragging && this.dragging.moved && this.dragging.fromIdx === rIdx;
         if (!isDraggingThis) {
           const decay = Math.exp(-16 * dt);
@@ -664,12 +705,10 @@ class HuachuanGame {
           if (Math.abs(r.pullY) < 0.1) r.pullY = 0;
         }
 
-        // Crisp vertical weight-bounce spring (authentic silk-cord tug on bead land)
         const sagAcc = -320 * (r.sagY || 0) - 24 * (r.sagVel || 0);
         r.sagVel = (r.sagVel || 0) + sagAcc * dt;
         r.sagY = Math.max(-8, Math.min(16, (r.sagY || 0) + r.sagVel * dt));
 
-        // Gentle secondary silk tassel lag
         const tAcc = -190 * (r.tasselAngle - r.swayAngle * 1.8) - 14 * r.tasselVel;
         r.tasselVel += tAcc * dt;
         r.tasselAngle = Math.max(-0.18, Math.min(0.18, r.tasselAngle + r.tasselVel * dt));
@@ -697,6 +736,17 @@ class HuachuanGame {
     }
 
     if (this.hintArc) { this.hintArc.timer -= dt; if (this.hintArc.timer <= 0) this.hintArc = null; }
+
+    if (this.victoryFireworksActive) {
+      this._fwCooldown -= dt;
+      if (this._fwCooldown <= 0) {
+        this._fwCooldown = 0.72 + Math.random() * 0.45;
+        const fx = 90 + Math.random() * (this.W - 180);
+        const fy = 120 + Math.random() * 320;
+        const palettes = [['#B71C1C', '#FF5252', '#FFD54F', '#FFF8E1'], ['#F9A825', '#FFE082', '#FF8F00', '#FFFDE7'], ['#8E24AA', '#EA80FC', '#FFD54F', '#FCE4EC']];
+        this.vfx.spawnSnapBurst(fx, fy, palettes[Math.floor(Math.random() * palettes.length)]);
+      }
+    }
 
     for (let i = this.flyingBeads.length - 1; i >= 0; i--) {
       if (now >= this.flyingBeads[i].startTime + this.flyingBeads[i].duration) {
