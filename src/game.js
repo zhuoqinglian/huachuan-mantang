@@ -57,6 +57,9 @@ class HuachuanGame {
       coinCapsule: document.getElementById('hud-coin-capsule'),
       coinCount: document.getElementById('hud-coins'),
       comboPill: document.getElementById('hud-combo'),
+      bgmBtn: document.getElementById('btn-bgm'),
+      icoBgmOn: document.getElementById('ico-bgm-on'),
+      icoBgmOff: document.getElementById('ico-bgm-off'),
       muteBtn: document.getElementById('btn-mute'),
       icoSoundOn: document.getElementById('ico-sound-on'),
       icoSoundOff: document.getElementById('ico-sound-off'),
@@ -420,11 +423,21 @@ class HuachuanGame {
     window.addEventListener('pointermove', onMove, { passive: false });
     window.addEventListener('pointerup', onUp);
 
+    if (this.ui.bgmBtn) {
+      this.ui.bgmBtn.addEventListener('click', () => {
+        const enabled = sfx.toggleBgm();
+        this.ui.icoBgmOn.classList.toggle('hidden', !enabled);
+        this.ui.icoBgmOff.classList.toggle('hidden', enabled);
+        this.ui.bgmBtn.classList.toggle('is-off', !enabled);
+        this.showToast(enabled ? '轻快五声伴奏已开启' : '背景伴奏已关闭');
+      });
+    }
     this.ui.muteBtn.addEventListener('click', () => {
       sfx.unlock();
       const muted = sfx.toggleMute();
       this.ui.icoSoundOn.classList.toggle('hidden', muted);
       this.ui.icoSoundOff.classList.toggle('hidden', !muted);
+      this.ui.muteBtn.classList.toggle('is-off', muted);
     });
     this.ui.restartBtn.addEventListener('click', () => { sfx.play('uiClick'); this.startLevel(this.levelNum); });
     this.ui.boosterHint.addEventListener('click', () => this.useHint());
