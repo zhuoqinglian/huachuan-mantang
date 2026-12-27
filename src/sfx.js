@@ -98,6 +98,8 @@ class ZzFXSoundManager {
       invalid: [0.32, 0.02, 240, 0.003, 0.01, 0.062, 0, 0.9, -3, 0, 0, 0, 0, 0, 0, 0, 0, 0.6, 0.015, 0, 950],
       // Crisp bright wooden UI tick (G5)
       uiClick: [0.3, 0.01, 783.99, 0.002, 0.006, 0.028, 0, 0.85, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.75, 0.008, 0, 3600],
+      // Subtle magnetic hover notch when dragging across a valid target rope
+      hoverTick: [0.14, 0.01, 987.77, 0.001, 0.004, 0.018, 0, 0.85, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.7, 0.005, 0, 4200],
       // Warm melodic chime note template used by musical sequences
       chimeNote: [0.42, 0, 523.25, 0.003, 0.016, 0.17, 0, 0.84, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.52, 0.024, 0, 4600],
       // Bright guzheng-like plucked harmonic note template for arpeggios

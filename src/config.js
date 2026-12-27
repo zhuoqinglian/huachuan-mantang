@@ -1,31 +1,31 @@
 // Data-driven Game Design Studio tuning configuration for 《花串满堂》
 
 export const CONFIG = {
-  // Core gameplay rules
+  // Core gameplay rules (Dual-Row Rack supports 8..14 ropes!)
   beadsPerRope: 4,
-  maxRopes: 8,
+  maxRopes: 14,
   emptyRopesNormal: 2,
-  emptyRopesHard: 1,
+  emptyRopesHard: 2,
 
-  // Tactile zipper-sort feel
-  zipBeadDelayMs: 45,
-  zipFlightDurationMs: 260,
-  collectFlightDurationMs: 440,
-  hitBoxExpandPx: 18,
+  // Tactile zipper-sort feel (snappy magnetic timing)
+  zipBeadDelayMs: 28,
+  zipFlightDurationMs: 175,
+  collectFlightDurationMs: 360,
+  hitBoxExpandPx: 24,
 
-  // Rope spring physics (taut silk cord: high damping, tiny micro-sway, vertical weight bounce)
-  ropeSpringStiffness: 240,
-  ropeSpringDamping: 22,
-  ropeMaxAngle: 0.055,
-  ropeImpulseOnSnap: 0.55,
-  ropeImpulseOnCollect: 0.9,
+  // Rope spring physics (taut silk cord: high damping, crisp micro-sway, vertical weight bounce)
+  ropeSpringStiffness: 260,
+  ropeSpringDamping: 23,
+  ropeMaxAngle: 0.05,
+  ropeImpulseOnSnap: 0.48,
+  ropeImpulseOnCollect: 0.85,
 
   // PixelFX game-feel timings
-  hitStopCollectMs: 65,
-  hitStopRevealMs: 30,
-  shakeCollectAmp: 7.5,
-  shakeSnapAmp: 2.2,
-  comboWindowMs: 4500,
+  hitStopCollectMs: 55,
+  hitStopRevealMs: 26,
+  shakeCollectAmp: 7.0,
+  shakeSnapAmp: 2.0,
+  comboWindowMs: 4800,
 
   // Booster initial stock (IAA-ready refillable)
   initialBoosters: {
@@ -89,7 +89,7 @@ export const CHARMS = [
 
 export const CHARM_MAP = Object.fromEntries(CHARMS.map((c) => [c.id, c]));
 
-// 5-stage progressive difficulty wave (3爽 + 1难 + 1极难)
+// 5-stage progressive difficulty wave with rich dual-row 8..12 rope boards for longer, deeper play sessions
 export function getLevelSpec(levelNum) {
   const wavePos = ((levelNum - 1) % 5) + 1; // 1..5
   const isHard = wavePos === 4;
@@ -99,60 +99,69 @@ export function getLevelSpec(levelNum) {
     return {
       level: 1,
       stageName: '初入花肆',
-      badge: '新手教学',
-      colorCount: 3,
-      setsPerColor: 1,
+      badge: '双排启程',
+      colorCount: 5,
+      filledRopes: 6, // 6 bouquets + 2 empty = 8 ropes (2x4)
       emptyRopes: 2,
       mysteryRatio: 0,
       lockedRopes: 0,
       restrictedRopes: 0,
-      shuffleSteps: 14,
     };
   }
   if (levelNum === 2) {
     return {
       level: 2,
       stageName: '初入花肆',
-      badge: '顺滑拉链',
-      colorCount: 4,
-      setsPerColor: 1,
+      badge: '丝滑拉链',
+      colorCount: 5,
+      filledRopes: 8, // 8 bouquets + 2 empty = 10 ropes (2x5)
       emptyRopes: 2,
       mysteryRatio: 0,
       lockedRopes: 0,
       restrictedRopes: 0,
-      shuffleSteps: 22,
+    };
+  }
+  if (levelNum === 3) {
+    return {
+      level: 3,
+      stageName: '盲盒揭色',
+      badge: '惊喜连串',
+      colorCount: 6,
+      filledRopes: 8, // 8 bouquets + 2 empty = 10 ropes (2x5)
+      emptyRopes: 2,
+      mysteryRatio: 0.18,
+      lockedRopes: 0,
+      restrictedRopes: 0,
     };
   }
 
-  const colorCount = Math.min(6, 4 + Math.floor((levelNum - 1) / 3));
-  const emptyRopes = isSuperHard ? CONFIG.emptyRopesHard : CONFIG.emptyRopesNormal;
-  const mysteryRatio =
-    levelNum < 3
-      ? 0
-      : isSuperHard
-      ? 0.45
-      : isHard
-      ? 0.35
-      : Math.min(0.28, 0.14 + levelNum * 0.02);
-  const lockedRopes = levelNum >= 4 ? (isSuperHard ? 1 : isHard ? 1 : 0) : 0;
-  const restrictedRopes = levelNum >= 6 && (isHard || isSuperHard) ? 1 : 0;
+  const colorCount = 6;
+  const filledRopes = levelNum >= 4 ? 10 : 8; // 10 bouquets + 2 empty = 12 ropes (2x6)
+  const emptyRopes = 2;
+  const mysteryRatio = isSuperHard
+    ? 0.38
+    : isHard
+    ? 0.28
+    : Math.min(0.24, 0.14 + levelNum * 0.015);
+  const lockedRopes = isHard || isSuperHard ? 1 : 0;
+  const restrictedRopes = levelNum >= 5 && isSuperHard ? 1 : 0;
 
-  let stageName = '盲盒揭色';
-  if (levelNum >= 6) stageName = '专属花架';
-  else if (levelNum >= 4) stageName = '红绳封印';
+  let stageName = '满堂花架';
+  if (isSuperHard) stageName = '御苑盛会';
+  else if (lockedRopes > 0) stageName = '红绳封印';
+  else if (levelNum >= 6) stageName = '繁花锦簇';
 
   return {
     level: levelNum,
     stageName,
-    badge: isSuperHard ? '极难大关' : isHard ? '进阶挑战' : '顺滑畅玩',
+    badge: isSuperHard ? '极难大关' : isHard ? '进阶挑战' : '十串畅玩',
     isSuperHard,
     colorCount,
-    setsPerColor: 1,
+    filledRopes,
     emptyRopes,
     mysteryRatio,
     lockedRopes,
     restrictedRopes,
-    shuffleSteps: 22 + levelNum * 4,
   };
 }
 

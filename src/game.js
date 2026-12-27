@@ -1,4 +1,4 @@
-// 《花串满堂》AAA Core Game Engine v2 — Full-Frame Composition, Per-Bead Spring Physics, Elastic Catenary Ropes & 3-Phase Bouquet Zip
+// 《花串满堂》AAA Core Game Engine v3 — Dual-Row Imperial Rack (8-14 Ropes), Magnetic Drag-Drop, Valid-Target Glow & Crisp Tactile Feel
 
 import { CONFIG, CHARM_MAP, FORTUNE_SLIPS } from './config.js';
 import { ASSETS, preloadAssets, loadedImages } from './assets.js';
@@ -87,6 +87,12 @@ class HuachuanGame {
     this.lastFrameTime = performance.now();
   }
 
+  haptic(pattern) {
+    try {
+      if (navigator.vibrate) navigator.vibrate(pattern);
+    } catch (_) {}
+  }
+
   async init() {
     this.resize();
     window.addEventListener('resize', () => this.resize());
@@ -126,43 +132,119 @@ class HuachuanGame {
     this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
   }
 
-  // Rebalanced 9:16 AAA layout — fills frame harmoniously from top pavilion to bottom lacquer dock
+  // Dual-Row Imperial Rack Layout: smoothly fits 8..14 ropes with generous beads & zero overlap
   getLayout() {
-    const count = this.state ? this.state.ropes.length : 5;
-    const rackY = 221; // exact center of sculpted velvet order plaque inside ui_pavilion_beam
-    const beamY = 306; // sculpted dragon-finial lacquer crossbar
-    const sidePad = count >= 7 ? 54 : count === 6 ? 62 : 76;
-    const usableW = this.W - sidePad * 2;
-    const spacing = count > 1 ? usableW / (count - 1) : 0;
-    const beadSize = count >= 7 ? 68 : count === 6 ? 76 : 84;
-    const beadGap = 96;
-    const topOffset = 68;
-    const ropeLength = topOffset + (CONFIG.beadsPerRope - 1) * beadGap + 88;
-    return { rackY, beamY, sidePad, spacing, beadSize, beadGap, topOffset, ropeLength };
+    const count = this.state ? this.state.ropes.length : 8;
+    const rackY = 221;
+    const isDualRow = count >= 7;
+
+    if (!isDualRow) {
+      const beamY = 306;
+      const sidePad = count >= 6 ? 62 : 76;
+      const usableW = this.W - sidePad * 2;
+      const spacing = count > 1 ? usableW / (count - 1) : 0;
+      const beadSize = count >= 6 ? 76 : 84;
+      const beadGap = 96;
+      const topOffset = 68;
+      const ropeLength = topOffset + (CONFIG.beadsPerRope - 1) * beadGap + 88;
+      return {
+        isDualRow: false,
+        rackY,
+        rows: [{ beamY, startIdx: 0, count, sidePad, spacing }],
+        beamY,
+        sidePad,
+        spacing,
+        beadSize,
+        beadGap,
+        topOffset,
+        ropeLength,
+        tasselW: 34,
+        tasselH: 76,
+      };
+    }
+
+    const row0Count = Math.ceil(count / 2);
+    const row1Count = count - row0Count;
+    const maxCols = Math.max(row0Count, row1Count);
+    const makeRow = (beamY, startIdx, colCount) => {
+      const sidePad = colCount >= 7 ? 52 : colCount === 6 ? 58 : colCount === 5 ? 72 : 88;
+      const usableW = this.W - sidePad * 2;
+      const spacing = colCount > 1 ? usableW / (colCount - 1) : 0;
+      return { beamY, startIdx, count: colCount, sidePad, spacing };
+    };
+
+    const rows = [
+      makeRow(294, 0, row0Count),
+      makeRow(578, row0Count, row1Count),
+    ];
+    const beadSize = maxCols >= 7 ? 54 : maxCols === 6 ? 60 : 66;
+    const beadGap = 46;
+    const topOffset = 44;
+    const ropeLength = topOffset + (CONFIG.beadsPerRope - 1) * beadGap + 40; // 222px
+
+    return {
+      isDualRow: true,
+      rackY,
+      rows,
+      beamY: rows[0].beamY,
+      sidePad: rows[0].sidePad,
+      spacing: rows[0].spacing,
+      beadSize,
+      beadGap,
+      topOffset,
+      ropeLength,
+      tasselW: 24,
+      tasselH: 50,
+    };
+  }
+
+  getRopeAnchor(idx, layout = this.getLayout()) {
+    for (let r = 0; r < layout.rows.length; r++) {
+      const row = layout.rows[r];
+      if (idx >= row.startIdx && idx < row.startIdx + row.count) {
+        const localIdx = idx - row.startIdx;
+        const x = row.count === 1 ? this.W / 2 : row.sidePad + localIdx * row.spacing;
+        return { x, y: row.beamY, rowIdx: r, row };
+      }
+    }
+    const row = layout.rows[0];
+    return { x: this.W / 2, y: row.beamY, rowIdx: 0, row };
   }
 
   getRopeX(idx, layout = this.getLayout()) {
-    return this.state.ropes.length === 1 ? this.W / 2 : layout.sidePad + idx * layout.spacing;
+    return this.getRopeAnchor(idx, layout).x;
   }
 
+  // Supports 6..12 completed medallions cleanly inside the pavilion velvet plaque
   getRackSlotPos(slotIdx) {
-    const total = this.state ? this.state.totalOrders : 4;
-    const gap = total >= 6 ? 58 : 66;
-    const startX = this.W / 2 - ((Math.min(total, 6) - 1) * gap) / 2;
-    return { x: startX + (slotIdx % 6) * gap, y: this.getLayout().rackY };
+    const total = this.state ? this.state.totalOrders : 6;
+    const rackY = this.getLayout().rackY;
+    if (total <= 6) {
+      const gap = total >= 6 ? 54 : 64;
+      const startX = this.W / 2 - ((total - 1) * gap) / 2;
+      return { x: startX + slotIdx * gap, y: rackY, compact: false };
+    }
+    const perRow = Math.ceil(total / 2);
+    const row = Math.floor(slotIdx / perRow);
+    const col = slotIdx % perRow;
+    const rowCount = row === 0 ? perRow : total - perRow;
+    const gap = perRow >= 6 ? 48 : 54;
+    const startX = this.W / 2 - ((rowCount - 1) * gap) / 2;
+    return { x: startX + col * gap, y: rackY + (row === 0 ? -15 : 16), compact: true };
   }
 
   getBeadPos(ropeIdx, beadIdx, layout = this.getLayout()) {
     const rope = this.state.ropes[ropeIdx];
+    const anchor = this.getRopeAnchor(ropeIdx, layout);
     const dist = layout.topOffset + beadIdx * layout.beadGap;
     const angle = rope ? rope.swayAngle : 0;
     const pullX = rope ? rope.pullX * (dist / layout.ropeLength) : 0;
-    const pullY = rope ? rope.pullY * (dist / layout.ropeLength) * 0.45 : 0;
+    const pullY = rope ? rope.pullY * (dist / layout.ropeLength) * 0.4 : 0;
     const sagY = rope ? (rope.sagY || 0) * (dist / layout.ropeLength) : 0;
     const beadOffY = rope && rope.beads[beadIdx] ? rope.beads[beadIdx].offsetY || 0 : 0;
     return {
-      x: this.getRopeX(ropeIdx, layout) + Math.sin(angle) * dist + pullX,
-      y: layout.beamY + Math.cos(angle) * dist + pullY + sagY + beadOffY,
+      x: anchor.x + Math.sin(angle) * dist + pullX,
+      y: anchor.y + Math.cos(angle) * dist + pullY + sagY + beadOffY,
     };
   }
 
@@ -197,14 +279,14 @@ class HuachuanGame {
     this.ui.victoryModal.classList.add('hidden');
     this.ui.deadlockModal.classList.add('hidden');
 
-    // Graceful entrance wave across ropes & beads
+    // Graceful entrance wave across both rows
     this.state.ropes.forEach((r, i) => {
-      r.swayVel = (i % 2 === 0 ? 1 : -1) * 0.35;
+      r.swayVel = (i % 2 === 0 ? 1 : -1) * 0.28;
       r.beads.forEach((b, k) => {
-        b.offsetY = -28 - k * 10;
+        b.offsetY = -24 - k * 8;
         b.velY = 0;
-        b.scaleX = 0.85;
-        b.scaleY = 1.15;
+        b.scaleX = 0.86;
+        b.scaleY = 1.14;
       });
     });
     this.syncHUD();
@@ -228,7 +310,7 @@ class HuachuanGame {
         zipping: false,
       })),
     });
-    if (this.history.length > 30) this.history.shift();
+    if (this.history.length > 40) this.history.shift();
   }
 
   syncHUD() {
@@ -278,14 +360,28 @@ class HuachuanGame {
     return { x: ((clientX - rect.left) / rect.width) * this.W, y: ((clientY - rect.top) / rect.height) * this.H };
   }
 
+  // True 2D Dual-Row hit testing with generous forgiving hitboxes
   hitTestRope(lx, ly) {
     const layout = this.getLayout();
-    if (ly < layout.beamY - 26 || ly > layout.beamY + layout.ropeLength + 60) return -1;
-    let bestIdx = -1, bestDist = Infinity;
-    const hitHalfW = Math.max(layout.beadSize * 0.52, layout.spacing * 0.48) + CONFIG.hitBoxExpandPx * 0.4;
+    let bestIdx = -1;
+    let bestScore = Infinity;
+
     for (let i = 0; i < this.state.ropes.length; i++) {
-      const d = Math.abs(lx - this.getRopeX(i, layout));
-      if (d < hitHalfW && d < bestDist) { bestDist = d; bestIdx = i; }
+      const anchor = this.getRopeAnchor(i, layout);
+      const minY = anchor.y - 18;
+      const maxY = anchor.y + layout.ropeLength + 34;
+      if (ly < minY || ly > maxY) continue;
+
+      const hitHalfW = Math.max(layout.beadSize * 0.56, anchor.row.spacing * 0.49) + CONFIG.hitBoxExpandPx * 0.35;
+      const dx = Math.abs(lx - anchor.x);
+      if (dx <= hitHalfW) {
+        const midY = (minY + maxY) * 0.5;
+        const score = dx + Math.abs(ly - midY) * 0.15;
+        if (score < bestScore) {
+          bestScore = score;
+          bestIdx = i;
+        }
+      }
     }
     return bestIdx;
   }
@@ -303,12 +399,13 @@ class HuachuanGame {
 
       if (rope.lockedByColor) {
         sfx.play('invalid');
-        rope.swayVel += 1.1;
+        this.haptic(15);
+        rope.swayVel += 0.9;
         this.showToast(`凑齐 1 串【${CHARM_MAP[rope.lockedByColor]?.name || '指定花串'}】即可解开红绳封印`);
         return;
       }
 
-      // Tap-to-zip if another rope is selected
+      // Instant Tap-to-Zip if another rope is already selected
       if (this.selectedRope !== -1 && this.selectedRope !== ropeIdx) {
         const check = canMove(this.state.ropes, this.selectedRope, ropeIdx);
         if (check.ok) {
@@ -320,13 +417,14 @@ class HuachuanGame {
 
       const cluster = getMovableCluster(rope);
       if (cluster) {
-        sfx.play('pick', 30);
-        rope.swayVel += (x < this.getRopeX(ropeIdx) ? -1 : 1) * 0.18;
-        rope.sagVel += 45;
-        // Squash-pop feedback on pickup!
+        sfx.play('pick', 28);
+        this.haptic(8);
+        rope.swayVel += (x < this.getRopeX(ropeIdx) ? -1 : 1) * 0.15;
+        rope.sagVel += 38;
+        // Squash-pop tactile pickup!
         for (let k = cluster.startIndex; k < rope.beads.length; k++) {
-          rope.beads[k].scaleX = 1.18;
-          rope.beads[k].scaleY = 0.84;
+          rope.beads[k].scaleX = 1.2;
+          rope.beads[k].scaleY = 0.82;
         }
         this.dragging = {
           fromIdx: ropeIdx,
@@ -335,7 +433,8 @@ class HuachuanGame {
           startY: y,
           curX: x,
           curY: y,
-          prevX: x,
+          trailX: x,
+          trailY: y,
           tilt: 0,
           hoverToIdx: -1,
           moved: false,
@@ -351,22 +450,23 @@ class HuachuanGame {
       const pt = e.touches ? e.touches[0] : e;
       const { x, y } = this.toLogical(pt.clientX, pt.clientY);
       const vx = x - this.dragging.curX;
-      this.dragging.prevX = this.dragging.curX;
       this.dragging.curX = x;
       this.dragging.curY = y;
-      this.dragging.tilt = Math.max(-0.32, Math.min(0.32, this.dragging.tilt * 0.72 + vx * 0.015));
+      this.dragging.tilt = Math.max(-0.28, Math.min(0.28, this.dragging.tilt * 0.72 + vx * 0.014));
 
-      if (Math.hypot(x - this.dragging.startX, y - this.dragging.startY) > 10) {
+      if (Math.hypot(x - this.dragging.startX, y - this.dragging.startY) > 8) {
         this.dragging.moved = true;
       }
 
-      // Elastic catenary pull on source rope while dragging!
+      // Subtle elastic catenary pull on source rope while dragging
       const srcRope = this.state.ropes[this.dragging.fromIdx];
+      const layout = this.getLayout();
       if (srcRope && this.dragging.moved) {
-        const dx = x - this.getRopeX(this.dragging.fromIdx);
-        const dy = y - (this.getLayout().beamY + 260);
-        srcRope.pullX = Math.max(-16, Math.min(16, dx * 0.12));
-        srcRope.pullY = Math.max(-8, Math.min(14, dy * 0.08));
+        const srcAnchor = this.getRopeAnchor(this.dragging.fromIdx, layout);
+        const dx = x - srcAnchor.x;
+        const dy = y - (srcAnchor.y + layout.ropeLength * 0.6);
+        srcRope.pullX = Math.max(-14, Math.min(14, dx * 0.1));
+        srcRope.pullY = Math.max(-6, Math.min(12, dy * 0.06));
       }
 
       const targetIdx = this.hitTestRope(x, y);
@@ -377,7 +477,9 @@ class HuachuanGame {
         canMove(this.state.ropes, this.dragging.fromIdx, targetIdx).ok
       ) {
         if (this.dragging.hoverToIdx !== targetIdx) {
-          this.state.ropes[targetIdx].swayVel += (x > this.getRopeX(targetIdx) ? -0.22 : 0.22);
+          this.state.ropes[targetIdx].swayVel += (x > this.getRopeX(targetIdx, layout) ? -0.18 : 0.18);
+          sfx.play('hoverTick', 45);
+          this.haptic(6);
         }
         this.dragging.hoverToIdx = targetIdx;
       } else {
@@ -390,10 +492,9 @@ class HuachuanGame {
       const drag = this.dragging;
       this.dragging = null;
 
-      // Twang release on source rope!
       const srcRope = this.state.ropes[drag.fromIdx];
       if (srcRope) {
-        srcRope.swayVel += -srcRope.pullX * 0.015;
+        srcRope.swayVel += -srcRope.pullX * 0.014;
       }
 
       if (drag.moved) {
@@ -405,12 +506,11 @@ class HuachuanGame {
             return;
           }
         }
-        // Snap-back squash on cancel
         sfx.play('invalid', 50);
         if (srcRope) {
           for (let k = drag.cluster.startIndex; k < srcRope.beads.length; k++) {
-            srcRope.beads[k].scaleX = 1.16;
-            srcRope.beads[k].scaleY = 0.86;
+            srcRope.beads[k].scaleX = 1.15;
+            srcRope.beads[k].scaleY = 0.87;
           }
         }
         this.selectedRope = -1;
@@ -465,10 +565,12 @@ class HuachuanGame {
     const dst = this.state.ropes[toIdx];
     const layout = this.getLayout();
 
-    sfx.play('zipWhoosh', 36);
-    const dir = toIdx > fromIdx ? 1 : -1;
-    src.swayVel -= dir * 0.45;
-    src.sagVel -= 40;
+    sfx.play('zipWhoosh', 30);
+    const srcAnchor = this.getRopeAnchor(fromIdx, layout);
+    const dstAnchor = this.getRopeAnchor(toIdx, layout);
+    const dir = dstAnchor.x >= srcAnchor.x ? 1 : -1;
+    src.swayVel -= dir * 0.35;
+    src.sagVel -= 35;
 
     const now = performance.now();
     const startDstLen = dst.beads.length;
@@ -476,12 +578,12 @@ class HuachuanGame {
 
     for (let k = 0; k < moveCount; k++) {
       const startPos = fromDrag
-        ? { x: fromDrag.curX, y: fromDrag.curY - k * 34 }
+        ? { x: fromDrag.curX, y: fromDrag.curY - k * 28 }
         : this.getBeadPos(fromIdx, src.beads.length - 1, layout);
       movedBeads.push({ bead: src.beads.pop(), startPos });
     }
 
-    // Reserve slots & launch crisp staggered zipper flights
+    // Reserve slots & launch ultra-snappy staggered zipper flights
     movedBeads.forEach((item, k) => {
       const targetSlot = startDstLen + k;
       const endPos = this.getBeadPos(toIdx, targetSlot, layout);
@@ -495,8 +597,8 @@ class HuachuanGame {
         targetSlot,
         startPos: item.startPos,
         endPos,
-        startTime: now + k * (fromDrag ? 32 : CONFIG.zipBeadDelayMs),
-        duration: fromDrag ? 185 : CONFIG.zipFlightDurationMs,
+        startTime: now + k * (fromDrag ? 22 : CONFIG.zipBeadDelayMs),
+        duration: fromDrag ? 135 : CONFIG.zipFlightDurationMs,
         stepIndex: k,
         dir,
         isLast: k === movedBeads.length - 1,
@@ -507,7 +609,7 @@ class HuachuanGame {
     if (src.beads.length > 0 && src.beads[src.beads.length - 1].hidden) {
       const tip = src.beads[src.beads.length - 1];
       tip.hidden = false;
-      tip.flipT = 0; // animate 0 -> 1
+      tip.flipT = 0;
       const tipPos = this.getBeadPos(fromIdx, src.beads.length - 1, layout);
       sfx.play('mysteryReveal', 40);
       this.vfx.spawnMysteryReveal(tipPos.x, tipPos.y);
@@ -520,29 +622,30 @@ class HuachuanGame {
     if (dst && dst.beads[flight.targetSlot]) {
       const landed = dst.beads[flight.targetSlot];
       landed.inFlight = false;
-      // AAA Impact Squash & Stretch!
+      // Crisp magnetic impact squash & stretch!
       landed.scaleX = 1.28;
       landed.scaleY = 0.74;
-      landed.offsetY = 12;
-      landed.velY = -120;
+      landed.offsetY = 10;
+      landed.velY = -115;
 
-      // Clack ripple through every bead above it on the rope!
+      // Clack ripple through every bead above it on the rope
       for (let i = 0; i < flight.targetSlot; i++) {
         const b = dst.beads[i];
         const falloff = 1 / (flight.targetSlot - i + 0.6);
-        b.offsetY += 7 * falloff;
-        b.scaleX = 1 + 0.14 * falloff;
-        b.scaleY = 1 - 0.12 * falloff;
+        b.offsetY += 6 * falloff;
+        b.scaleX = 1 + 0.13 * falloff;
+        b.scaleY = 1 - 0.11 * falloff;
       }
     }
 
     const charm = CHARM_MAP[flight.color];
     sfx.playBeadSnap(flight.stepIndex, this.combo);
-    dst.swayVel = Math.max(-1.6, Math.min(1.6, dst.swayVel + flight.dir * CONFIG.ropeImpulseOnSnap));
-    dst.sagVel += 95;
-    dst.tasselVel = Math.max(-3.5, Math.min(3.5, dst.tasselVel + flight.dir * 2.2));
+    this.haptic(10);
+    dst.swayVel = Math.max(-1.4, Math.min(1.4, dst.swayVel + flight.dir * CONFIG.ropeImpulseOnSnap));
+    dst.sagVel += 80;
+    dst.tasselVel = Math.max(-3.0, Math.min(3.0, dst.tasselVel + flight.dir * 2.0));
     this.vfx.spawnSnapBurst(flight.endPos.x, flight.endPos.y, charm.palette);
-    this.vfx.triggerShake(CONFIG.shakeSnapAmp, 85);
+    this.vfx.triggerShake(CONFIG.shakeSnapAmp, 75);
 
     if (flight.isLast) {
       if (isRopeComplete(dst)) {
@@ -553,7 +656,7 @@ class HuachuanGame {
     }
   }
 
-  // 3-Phase AAA Bouquet Sequence: 1) Zip-Tighten (150ms) -> 2) Hit-Stop + Golden Burst -> 3) Arc Slam into Top Medallion
+  // 3-Phase AAA Bouquet Sequence: 1) Zip-Tighten (135ms) -> 2) Hit-Stop + Golden Burst -> 3) Arc Slam into Top Medallion
   startBouquetZipSequence(ropeIdx) {
     const rope = this.state.ropes[ropeIdx];
     const colorId = rope.beads[0].color;
@@ -574,11 +677,11 @@ class HuachuanGame {
     const centerPos = this.getBeadPos(ropeIdx, 1.5, layout);
     const rackPos = this.getRackSlotPos(slotIdx);
 
-    // Clear logical rope immediately so player can keep playing seamlessly!
+    // Clear logical rope immediately so player can keep chaining without waiting!
     rope.beads = [];
     rope.zipping = false;
     rope.swayVel += (ropeIdx % 2 === 0 ? 1 : -1) * CONFIG.ropeImpulseOnCollect;
-    rope.sagVel -= 75;
+    rope.sagVel -= 70;
     if (rope.restrictedColor === colorId) rope.restrictedColor = null;
 
     this.zippingBouquets.push({
@@ -588,8 +691,8 @@ class HuachuanGame {
       centerPos,
       rackPos,
       startTime: now,
-      tightenDur: 150,
-      launchDur: 380,
+      tightenDur: 135,
+      launchDur: CONFIG.collectFlightDurationMs,
       burstFired: false,
       comboAtClear: this.combo,
       charm,
@@ -600,7 +703,7 @@ class HuachuanGame {
       if (r.lockedByColor === colorId) {
         r.lockedByColor = null;
         const pos = this.getBeadPos(idx, 1, layout);
-        r.swayVel += 1.0;
+        r.swayVel += 0.9;
         sfx.play('unlockRope', 50);
         this.vfx.spawnMysteryReveal(pos.x, pos.y);
         this.vfx.spawnFloatingText(pos.x, pos.y, '红绳解封!', '#FFD54F', 20);
@@ -609,7 +712,7 @@ class HuachuanGame {
 
     this.syncHUD();
     if (this.state.completedOrders.length >= this.state.totalOrders) {
-      setTimeout(() => this.showVictory(), 680);
+      setTimeout(() => this.showVictory(), 650);
     } else {
       this.checkDeadlockDeferred();
     }
@@ -617,13 +720,18 @@ class HuachuanGame {
 
   checkDeadlockDeferred() {
     setTimeout(() => {
-      if (this.modalOpen || this.flyingBeads.length > 0 || this.state.completedOrders.length >= this.state.totalOrders) return;
+      if (
+        this.modalOpen ||
+        this.flyingBeads.length > 0 ||
+        this.zippingBouquets.length > 0 ||
+        this.state.completedOrders.length >= this.state.totalOrders
+      ) return;
       if (!findBestMove(this.state.ropes)) {
         sfx.play('deadlock');
         this.modalOpen = true;
         this.ui.deadlockModal.classList.remove('hidden');
       }
-    }, 360);
+    }, 380);
   }
 
   showVictory() {
@@ -631,24 +739,34 @@ class HuachuanGame {
     this.victoryFireworksActive = true;
     this._fwCooldown = 0.05;
     sfx.play('victory');
+    this.haptic([20, 40, 35]);
 
     const slip = FORTUNE_SLIPS[(this.levelNum - 1) % FORTUNE_SLIPS.length];
     this.ui.victoryLevelLabel.textContent = `第 ${this.levelNum} 关 · ${this.state.spec.stageName}通关`;
     this.ui.fortuneTitle.textContent = slip.title;
     this.ui.fortuneVerse.textContent = slip.verse;
 
-    // Harvested bouquet trophy garland using exact painted enamel Base64 flowers
+    // Harvested bouquet trophy garland (compact wrap when 8-10 bouquets)
     if (this.ui.victoryFlowers) {
       this.ui.victoryFlowers.innerHTML = '';
-      this.state.completedOrders.forEach((colorId, idx) => {
+      const displayOrders = this.state.completedOrders.slice(0, 8);
+      displayOrders.forEach((colorId, idx) => {
         const charm = CHARM_MAP[colorId];
         if (!charm) return;
         const badge = document.createElement('div');
         badge.className = 'v-flower-badge';
+        if (displayOrders.length >= 7) {
+          badge.style.width = '36px';
+          badge.style.height = '36px';
+        }
         badge.style.setProperty('--i', idx);
         const img = document.createElement('img');
         img.src = ASSETS[charm.assetKey] || '';
         img.alt = charm.name;
+        if (displayOrders.length >= 7) {
+          img.style.width = '28px';
+          img.style.height = '28px';
+        }
         badge.appendChild(img);
         this.ui.victoryFlowers.appendChild(badge);
       });
@@ -657,7 +775,6 @@ class HuachuanGame {
     this.ui.statMoves.textContent = `${this.movesCount}`;
     this.ui.statCombo.textContent = `×${Math.max(1, this.maxCombo)}`;
 
-    // Animated coin reward roll-up counter
     const targetCoins = this.state.totalOrders * 20;
     const startT = performance.now();
     const tickCoins = (now) => {
@@ -693,14 +810,15 @@ class HuachuanGame {
 
   useExtraRope(free = false) {
     sfx.unlock();
-    if (this.state.ropes.length >= CONFIG.maxRopes) { this.showToast('花架已挂满 8 根金丝绳啦'); return; }
+    if (this.state.ropes.length >= CONFIG.maxRopes) { this.showToast(`花架已挂满 ${CONFIG.maxRopes} 根金丝绳啦`); return; }
     if (!free) { if (this.boosters.extraRope > 0) this.boosters.extraRope--; else this.showToast('模拟激励视频：已加挂 1 根金丝空绳！'); }
     this.saveSnapshot();
-    this.state.ropes.push({ beads: [], lockedByColor: null, restrictedColor: null, swayAngle: 0.04, swayVel: -0.7, pullX: 0, pullY: 0, sagY: 0, sagVel: 60, tasselAngle: 0, tasselVel: 0, zipping: false });
+    this.state.ropes.push({ beads: [], lockedByColor: null, restrictedColor: null, swayAngle: 0.03, swayVel: -0.6, pullX: 0, pullY: 0, sagY: 0, sagVel: 50, tasselAngle: 0, tasselVel: 0, zipping: false });
     sfx.play('booster');
-    const layout = this.getLayout(), newX = this.getRopeX(this.state.ropes.length - 1, layout);
-    this.vfx.spawnMysteryReveal(newX, layout.beamY + 120);
-    this.vfx.spawnFloatingText(newX - 28, layout.beamY + 90, '+1 金丝绳!', '#FFE082', 20);
+    const layout = this.getLayout();
+    const anchor = this.getRopeAnchor(this.state.ropes.length - 1, layout);
+    this.vfx.spawnMysteryReveal(anchor.x, anchor.y + 90);
+    this.vfx.spawnFloatingText(anchor.x - 28, anchor.y + 70, '+1 金丝绳!', '#FFE082', 20);
     this.syncHUD();
   }
 
@@ -719,7 +837,7 @@ class HuachuanGame {
       let idx = 0;
       this.state.ropes.forEach((r) => {
         for (let k = 0; k < r.beads.length; k++) { r.beads[k].color = bag[idx++]; r.beads[k].scaleX = 1.2; r.beads[k].scaleY = 0.82; }
-        r.swayVel += (Math.random() - 0.5) * 1.2;
+        r.swayVel += (Math.random() - 0.5) * 0.9;
       });
       sfx.play('booster'); this.showToast('已重新洗牌布局！');
     }
@@ -736,10 +854,16 @@ class HuachuanGame {
   }
 
   updateSimulation(dt, now) {
+    // Smooth elastic spring follow for dragged bead stack
+    if (this.dragging && this.dragging.moved) {
+      const follow = 1 - Math.exp(-26 * dt);
+      this.dragging.trailX += (this.dragging.curX - this.dragging.trailX) * follow;
+      this.dragging.trailY += (this.dragging.curY - this.dragging.trailY) * follow;
+    }
+
     if (this.state) {
       for (let rIdx = 0; rIdx < this.state.ropes.length; rIdx++) {
         const r = this.state.ropes[rIdx];
-        // Taut, heavily damped angular spring (settles cleanly in ~0.3s, never drifts)
         const acc = -CONFIG.ropeSpringStiffness * r.swayAngle - CONFIG.ropeSpringDamping * r.swayVel;
         r.swayVel += acc * dt;
         r.swayAngle = Math.max(-CONFIG.ropeMaxAngle, Math.min(CONFIG.ropeMaxAngle, r.swayAngle + r.swayVel * dt));
@@ -748,47 +872,43 @@ class HuachuanGame {
           r.swayVel = 0;
         }
 
-        // Smooth decay of drag pull when not actively dragging this rope
         const isDraggingThis = this.dragging && this.dragging.moved && this.dragging.fromIdx === rIdx;
         if (!isDraggingThis) {
-          const decay = Math.exp(-16 * dt);
+          const decay = Math.exp(-18 * dt);
           r.pullX *= decay;
           r.pullY *= decay;
           if (Math.abs(r.pullX) < 0.1) r.pullX = 0;
           if (Math.abs(r.pullY) < 0.1) r.pullY = 0;
         }
 
-        // Crisp vertical weight-bounce spring (authentic silk-cord tug on bead land)
         const sagAcc = -320 * (r.sagY || 0) - 24 * (r.sagVel || 0);
         r.sagVel = (r.sagVel || 0) + sagAcc * dt;
-        r.sagY = Math.max(-8, Math.min(16, (r.sagY || 0) + r.sagVel * dt));
+        r.sagY = Math.max(-7, Math.min(14, (r.sagY || 0) + r.sagVel * dt));
 
-        // Gentle secondary silk tassel lag
         const tAcc = -190 * (r.tasselAngle - r.swayAngle * 1.8) - 14 * r.tasselVel;
         r.tasselVel += tAcc * dt;
-        r.tasselAngle = Math.max(-0.18, Math.min(0.18, r.tasselAngle + r.tasselVel * dt));
+        r.tasselAngle = Math.max(-0.16, Math.min(0.16, r.tasselAngle + r.tasselVel * dt));
 
-        // Per-bead squash-and-stretch & vertical settle spring!
         for (const b of r.beads) {
-          const sxAcc = -320 * (b.scaleX - 1) - 16 * b.velScaleX;
+          const sxAcc = -340 * (b.scaleX - 1) - 17 * b.velScaleX;
           b.velScaleX += sxAcc * dt;
           b.scaleX += b.velScaleX * dt;
 
-          const syAcc = -320 * (b.scaleY - 1) - 16 * b.velScaleY;
+          const syAcc = -340 * (b.scaleY - 1) - 17 * b.velScaleY;
           b.velScaleY += syAcc * dt;
           b.scaleY += b.velScaleY * dt;
 
-          const yAcc = -280 * b.offsetY - 15 * b.velY;
+          const yAcc = -300 * b.offsetY - 16 * b.velY;
           b.velY += yAcc * dt;
           b.offsetY += b.velY * dt;
 
-          if (b.flipT < 1) b.flipT = Math.min(1, b.flipT + dt * 4.5);
+          if (b.flipT < 1) b.flipT = Math.min(1, b.flipT + dt * 5.0);
         }
       }
     }
 
     for (let i = 0; i < this.rackSlotPulse.length; i++) {
-      if (this.rackSlotPulse[i] > 0) this.rackSlotPulse[i] = Math.max(0, this.rackSlotPulse[i] - dt * 2.5);
+      if (this.rackSlotPulse[i] > 0) this.rackSlotPulse[i] = Math.max(0, this.rackSlotPulse[i] - dt * 2.6);
     }
 
     if (this.hintArc) { this.hintArc.timer -= dt; if (this.hintArc.timer <= 0) this.hintArc = null; }
@@ -811,14 +931,14 @@ class HuachuanGame {
       }
     }
 
-    // 3-phase bouquet completion update
     for (let i = this.zippingBouquets.length - 1; i >= 0; i--) {
       const z = this.zippingBouquets[i];
       const elapsed = now - z.startTime;
       if (elapsed >= z.tightenDur && !z.burstFired) {
         z.burstFired = true;
         this.vfx.triggerHitStop(CONFIG.hitStopCollectMs);
-        this.vfx.triggerShake(CONFIG.shakeCollectAmp, 220);
+        this.vfx.triggerShake(CONFIG.shakeCollectAmp, 200);
+        this.haptic([18, 28, 26]);
         const callout = z.comboAtClear >= 2 ? `${z.charm.name} ×${z.comboAtClear}连串!` : `${z.charm.name} 成串!`;
         this.vfx.spawnBouquetCelebration(z.centerPos.x, z.centerPos.y, z.charm.palette, callout);
         sfx.playBouquetComplete(z.comboAtClear);
@@ -852,12 +972,12 @@ class HuachuanGame {
 
     this.vfx.drawAmbient(ctx, this.W, this.H);
 
-    // 2. Framed Chinese Silk-Lacquer Stage Panel (eliminates floating void & grounds the ropes!)
+    // 2. Framed Chinese Silk-Lacquer Stage Panel
     this.drawStagePanel(ctx);
 
     this.vfx.drawLayer(ctx, 'back');
 
-    // 3. Carved Pavilion Roof + Dedicated Recessed Order Tray
+    // 3. Carved Pavilion Roof + Recessed Order Tray
     if (loadedImages.ui_pavilion_beam) {
       const bw = 528;
       const bh = (loadedImages.ui_pavilion_beam.height / loadedImages.ui_pavilion_beam.width) * bw;
@@ -883,20 +1003,17 @@ class HuachuanGame {
   }
 
   drawStagePanel(ctx) {
-    const layout = this.getLayout();
-    const x = 18, y = layout.beamY + 4, w = this.W - 36, h = 548;
+    const x = 16, y = 286, w = this.W - 32, h = 572;
     ctx.save();
-    // Translucent dark-plum silk curtain behind hanging ropes so glossy flowers pop!
     const bgGrad = ctx.createLinearGradient(0, y, 0, y + h);
-    bgGrad.addColorStop(0, 'rgba(30, 8, 13, 0.72)');
-    bgGrad.addColorStop(0.5, 'rgba(22, 6, 11, 0.58)');
-    bgGrad.addColorStop(1, 'rgba(18, 4, 8, 0.78)');
+    bgGrad.addColorStop(0, 'rgba(30, 8, 13, 0.74)');
+    bgGrad.addColorStop(0.5, 'rgba(22, 6, 11, 0.6)');
+    bgGrad.addColorStop(1, 'rgba(18, 4, 8, 0.8)');
     ctx.fillStyle = bgGrad;
     ctx.beginPath();
     ctx.roundRect(x, y, w, h, 20);
     ctx.fill();
 
-    // Double golden filigree border
     ctx.strokeStyle = 'rgba(245, 204, 106, 0.42)';
     ctx.lineWidth = 2;
     ctx.stroke();
@@ -907,7 +1024,6 @@ class HuachuanGame {
     ctx.roundRect(x + 6, y + 6, w - 12, h - 12, 15);
     ctx.stroke();
 
-    // Subtle decorative corner cloud accents
     const corners = [
       [x + 14, y + 14, 1, 1],
       [x + w - 14, y + 14, -1, 1],
@@ -930,25 +1046,25 @@ class HuachuanGame {
     const total = this.state.totalOrders;
     const completed = this.state.completedOrders;
     const slotImg = loadedImages.ui_order_slot;
-    const baseSize = total >= 6 ? 52 : 60;
 
     for (let i = 0; i < total; i++) {
-      const { x, y } = this.getRackSlotPos(i);
+      const { x, y, compact } = this.getRackSlotPos(i);
+      const baseSize = compact ? 33 : total >= 6 ? 48 : 56;
       const pulse = this.rackSlotPulse[i] || 0;
       const inFlight = this.zippingBouquets.some((z) => z.slotIdx === i);
 
       ctx.save();
       if (pulse > 0) {
-        ctx.shadowColor = 'rgba(255, 224, 130, 0.9)';
-        ctx.shadowBlur = 18 * pulse;
+        ctx.shadowColor = 'rgba(255, 224, 130, 0.92)';
+        ctx.shadowBlur = 16 * pulse;
       }
-      const sz = baseSize * (1 + pulse * 0.14);
+      const sz = baseSize * (1 + pulse * 0.16);
       if (slotImg) {
         ctx.drawImage(slotImg, x - sz / 2, y - sz / 2, sz, sz);
       } else {
         ctx.fillStyle = 'rgba(18, 4, 7, 0.78)';
         ctx.strokeStyle = 'rgba(245, 204, 106, 0.65)';
-        ctx.lineWidth = 2;
+        ctx.lineWidth = 1.8;
         ctx.beginPath();
         ctx.arc(x, y, sz * 0.42, 0, Math.PI * 2);
         ctx.fill();
@@ -957,216 +1073,228 @@ class HuachuanGame {
 
       if (i < completed.length && !inFlight) {
         const img = loadedImages[CHARM_MAP[completed[i]].assetKey];
-        const fs = (baseSize * 0.72) * (1 + pulse * 0.2);
+        const fs = (baseSize * 0.74) * (1 + pulse * 0.22);
         if (img) ctx.drawImage(img, x - fs / 2, y - fs / 2, fs, fs);
       }
       ctx.restore();
     }
   }
 
-  drawRopesAndBeads(ctx, now) {
-    const layout = this.getLayout();
-
-    // Ornate carved lacquer crossbar with brass rivets
+  drawCrossbar(ctx, beamY, isCompact) {
     ctx.save();
     if (loadedImages.ui_crossbar_beam) {
-      const cbw = 532;
-      const cbh = (loadedImages.ui_crossbar_beam.height / loadedImages.ui_crossbar_beam.width) * cbw;
-      ctx.shadowColor = 'rgba(0, 0, 0, 0.65)';
-      ctx.shadowBlur = 14;
-      ctx.shadowOffsetY = 6;
-      ctx.drawImage(loadedImages.ui_crossbar_beam, (this.W - cbw) / 2, layout.beamY - cbh / 2, cbw, cbh);
+      const cbw = isCompact ? 516 : 532;
+      const cbh = (loadedImages.ui_crossbar_beam.height / loadedImages.ui_crossbar_beam.width) * cbw * (isCompact ? 0.82 : 1);
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.62)';
+      ctx.shadowBlur = 12;
+      ctx.shadowOffsetY = 5;
+      ctx.drawImage(loadedImages.ui_crossbar_beam, (this.W - cbw) / 2, beamY - cbh / 2, cbw, cbh);
     } else {
-      const barGrad = ctx.createLinearGradient(0, layout.beamY - 12, 0, layout.beamY + 12);
+      const barGrad = ctx.createLinearGradient(0, beamY - 10, 0, beamY + 10);
       barGrad.addColorStop(0, '#8e2020');
       barGrad.addColorStop(0.5, '#4c0d10');
       barGrad.addColorStop(1, '#260507');
       ctx.fillStyle = barGrad;
       ctx.beginPath();
-      ctx.roundRect(22, layout.beamY - 11, this.W - 44, 22, 11);
+      ctx.roundRect(22, beamY - 9, this.W - 44, 18, 9);
       ctx.fill();
       ctx.strokeStyle = '#f5cc6a';
       ctx.lineWidth = 2;
       ctx.stroke();
     }
     ctx.restore();
-
-    this.state.ropes.forEach((rope, rIdx) => {
-      const anchorX = this.getRopeX(rIdx, layout);
-      const anchorY = layout.beamY;
-      const endX = anchorX + Math.sin(rope.swayAngle) * layout.ropeLength + rope.pullX;
-      const endY = anchorY + Math.cos(rope.swayAngle) * layout.ropeLength + rope.pullY * 0.45 + (rope.sagY || 0);
-      const midX = (anchorX + endX) / 2 + rope.pullX * 0.35;
-      const midY = (anchorY + endY) / 2;
-
-      const isSelected = this.selectedRope === rIdx;
-      const isHoverTarget = this.dragging && this.dragging.hoverToIdx === rIdx;
-
-      // Warm golden spotlight column behind active/target rope
-      if (isHoverTarget || isSelected) {
-        ctx.save();
-        const spot = ctx.createLinearGradient(0, anchorY, 0, endY + 24);
-        spot.addColorStop(0, isHoverTarget ? 'rgba(255, 224, 130, 0.32)' : 'rgba(255, 193, 7, 0.18)');
-        spot.addColorStop(1, 'rgba(255, 213, 79, 0.02)');
-        ctx.fillStyle = spot;
-        ctx.beginPath();
-        ctx.roundRect(anchorX - layout.beadSize * 0.56, anchorY + 10, layout.beadSize * 1.12, layout.ropeLength + 18, 28);
-        ctx.fill();
-        ctx.restore();
-      }
-
-      // Braided crimson-and-gold silk cord
-      ctx.save();
-      ctx.strokeStyle = 'rgba(15, 3, 5, 0.55)';
-      ctx.lineWidth = 9;
-      ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.moveTo(anchorX, anchorY + 2); ctx.quadraticCurveTo(midX + 2, midY, endX + 2, endY); ctx.stroke();
-
-      ctx.strokeStyle = rope.lockedByColor ? '#6d1b1b' : '#c62828';
-      ctx.lineWidth = 6;
-      ctx.beginPath(); ctx.moveTo(anchorX, anchorY); ctx.quadraticCurveTo(midX, midY, endX, endY); ctx.stroke();
-
-      // Braided gold dashed thread wrap
-      ctx.strokeStyle = 'rgba(255, 224, 130, 0.72)';
-      ctx.lineWidth = 2;
-      ctx.setLineDash([6, 6]);
-      ctx.beginPath(); ctx.moveTo(anchorX, anchorY); ctx.quadraticCurveTo(midX, midY, endX, endY); ctx.stroke();
-      ctx.setLineDash([]);
-
-      // 4 subtle golden capacity knot markers along the silk rope!
-      for (let s = 0; s < CONFIG.beadsPerRope; s++) {
-        const sp = this.getBeadPos(rIdx, s, layout);
-        ctx.fillStyle = 'rgba(245, 204, 106, 0.35)';
-        ctx.beginPath();
-        ctx.arc(sp.x, sp.y, 4.5, 0, Math.PI * 2);
-        ctx.fill();
-      }
-
-      // Ornate carved brass top clasp ring
-      if (loadedImages.ui_rope_clasp) {
-        const cw = 32, ch = 36;
-        ctx.save();
-        if (rope.restrictedColor) {
-          ctx.shadowColor = CHARM_MAP[rope.restrictedColor].glow;
-          ctx.shadowBlur = 12;
-        } else {
-          ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
-          ctx.shadowBlur = 6;
-        }
-        ctx.drawImage(loadedImages.ui_rope_clasp, anchorX - cw / 2, anchorY - ch / 2 + 2, cw, ch);
-        ctx.restore();
-      } else {
-        ctx.fillStyle = rope.restrictedColor ? CHARM_MAP[rope.restrictedColor].color : '#ffd54f';
-        ctx.strokeStyle = '#5d3a00';
-        ctx.lineWidth = 2.5;
-        ctx.beginPath(); ctx.arc(anchorX, anchorY, 10.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = '#3b0a0e';
-        ctx.beginPath(); ctx.arc(anchorX, anchorY, 4, 0, Math.PI * 2); ctx.fill();
-      }
-
-      // Painted Base64 crimson silk tassel swinging with pendulum physics
-      ctx.translate(endX, endY);
-      ctx.rotate(rope.tasselAngle * 0.65);
-      if (loadedImages.prop_tassel) {
-        ctx.shadowColor = 'rgba(10, 2, 4, 0.55)';
-        ctx.shadowBlur = 8;
-        ctx.shadowOffsetY = 4;
-        ctx.drawImage(loadedImages.prop_tassel, -17, -6, 34, 76);
-      } else {
-        for (let t = -2; t <= 2; t++) {
-          ctx.strokeStyle = t % 2 === 0 ? '#d32f2f' : '#ff5252';
-          ctx.lineWidth = 2.2;
-          ctx.beginPath();
-          ctx.moveTo(t * 1.6, 5);
-          ctx.lineTo(t * 3.4, 28 + (2 - Math.abs(t)) * 3);
-          ctx.stroke();
-        }
-        ctx.fillStyle = '#ffd54f';
-        ctx.strokeStyle = '#7c4d00';
-        ctx.lineWidth = 1.5;
-        ctx.beginPath(); ctx.arc(0, 2, 6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      }
-      ctx.restore();
-
-      // Ghost preview silhouette on hovered valid target rope!
-      if (isHoverTarget && this.dragging) {
-        const free = CONFIG.beadsPerRope - rope.beads.length;
-        const previewCount = Math.min(this.dragging.cluster.count, free);
-        ctx.save();
-        ctx.globalAlpha = 0.36 + 0.14 * Math.sin(now * 0.012);
-        for (let k = 0; k < previewCount; k++) {
-          const gp = this.getBeadPos(rIdx, rope.beads.length + k, layout);
-          this.drawCharmSprite(ctx, this.dragging.cluster.color, gp.x, gp.y, layout.beadSize * 0.94);
-        }
-        ctx.restore();
-      }
-
-      // Locked red-silk seal badge
-      if (rope.lockedByColor) {
-        const c = CHARM_MAP[rope.lockedByColor];
-        const sealY = anchorY + 185;
-        ctx.save();
-        ctx.fillStyle = 'rgba(42, 8, 12, 0.92)';
-        ctx.strokeStyle = c.glow;
-        ctx.lineWidth = 2.5;
-        ctx.beginPath(); ctx.roundRect(anchorX - 32, sealY - 32, 64, 64, 16); ctx.fill(); ctx.stroke();
-        const lockImg = loadedImages[c.assetKey];
-        if (lockImg) { ctx.globalAlpha = 0.72; ctx.drawImage(lockImg, anchorX - 22, sealY - 22, 44, 44); }
-        ctx.globalAlpha = 1;
-        if (loadedImages.prop_lock_seal) {
-          ctx.shadowColor = 'rgba(0, 0, 0, 0.6)';
-          ctx.shadowBlur = 8;
-          ctx.drawImage(loadedImages.prop_lock_seal, anchorX - 24, sealY - 2, 48, 36);
-        } else {
-          ctx.strokeStyle = '#ffe082'; ctx.lineWidth = 2.5;
-          ctx.beginPath(); ctx.arc(anchorX, sealY + 4, 7, Math.PI, 0); ctx.stroke();
-          ctx.fillStyle = '#f9a825';
-          ctx.beginPath(); ctx.roundRect(anchorX - 10, sealY + 4, 20, 14, 3); ctx.fill();
-        }
-        ctx.restore();
-        return;
-      }
-
-      // Draw beads with per-bead squash/stretch & 3D flip reveal!
-      const movable = getMovableCluster(rope);
-      rope.beads.forEach((bead, bIdx) => {
-        if (bead.inFlight) return;
-        if (this.dragging && this.dragging.moved && this.dragging.fromIdx === rIdx && bIdx >= this.dragging.cluster.startIndex) return;
-
-        const pos = this.getBeadPos(rIdx, bIdx, layout);
-        let drawY = pos.y;
-        let sx = bead.scaleX;
-        let sy = bead.scaleY;
-
-        if (isSelected && movable && bIdx >= movable.startIndex) {
-          drawY += 12 + Math.sin(now * 0.012) * 3.5;
-          sx *= 1.08;
-          sy *= 1.08;
-        }
-
-        // 3D horizontal flip animation when ? mystery bead uncovers
-        let spriteKey = bead.hidden ? 'mystery' : bead.color;
-        if (bead.flipT < 1) {
-          const flipScaleX = Math.abs(Math.cos(bead.flipT * Math.PI));
-          sx *= Math.max(0.08, flipScaleX);
-          if (bead.flipT < 0.5) spriteKey = 'mystery';
-        }
-
-        this.drawCharmSprite(ctx, spriteKey, pos.x, drawY, layout.beadSize, sx, sy, rope.swayAngle * 0.35);
-      });
-    });
   }
 
-  drawCharmSprite(ctx, colorOrMystery, x, y, size, sx = 1, sy = 1, rot = 0) {
+  drawRopesAndBeads(ctx, now) {
+    const layout = this.getLayout();
+    const activeFromIdx = this.dragging && this.dragging.moved ? this.dragging.fromIdx : this.selectedRope;
+
+    // Draw each row's sculpted crossbar first, then its hanging ropes & beads
+    for (let rowIdx = 0; rowIdx < layout.rows.length; rowIdx++) {
+      const row = layout.rows[rowIdx];
+      this.drawCrossbar(ctx, row.beamY, layout.isDualRow);
+
+      for (let local = 0; local < row.count; local++) {
+        const rIdx = row.startIdx + local;
+        const rope = this.state.ropes[rIdx];
+        if (!rope) continue;
+
+        const anchor = this.getRopeAnchor(rIdx, layout);
+        const anchorX = anchor.x;
+        const anchorY = anchor.y;
+        const endX = anchorX + Math.sin(rope.swayAngle) * layout.ropeLength + rope.pullX;
+        const endY = anchorY + Math.cos(rope.swayAngle) * layout.ropeLength + rope.pullY * 0.4 + (rope.sagY || 0);
+        const midX = (anchorX + endX) / 2 + rope.pullX * 0.35;
+        const midY = (anchorY + endY) / 2;
+
+        const isSelected = this.selectedRope === rIdx;
+        const isHoverTarget = this.dragging && this.dragging.hoverToIdx === rIdx;
+        const isValidDest =
+          activeFromIdx !== -1 &&
+          activeFromIdx !== rIdx &&
+          !rope.zipping &&
+          canMove(this.state.ropes, activeFromIdx, rIdx).ok;
+
+        // Warm golden spotlight column for active, hovered, OR any valid target rope!
+        if (isHoverTarget || isSelected || isValidDest) {
+          ctx.save();
+          const spot = ctx.createLinearGradient(0, anchorY, 0, endY + 18);
+          const alphaTop = isHoverTarget ? 0.38 : isSelected ? 0.22 : 0.14 + 0.05 * Math.sin(now * 0.008);
+          spot.addColorStop(0, `rgba(255, 224, 130, ${alphaTop})`);
+          spot.addColorStop(1, 'rgba(255, 213, 79, 0.02)');
+          ctx.fillStyle = spot;
+          ctx.beginPath();
+          ctx.roundRect(anchorX - layout.beadSize * 0.56, anchorY + 8, layout.beadSize * 1.12, layout.ropeLength + 12, 24);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        // Braided crimson-and-gold silk cord
+        ctx.save();
+        ctx.strokeStyle = 'rgba(15, 3, 5, 0.52)';
+        ctx.lineWidth = layout.isDualRow ? 7.5 : 9;
+        ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(anchorX, anchorY + 2); ctx.quadraticCurveTo(midX + 2, midY, endX + 2, endY); ctx.stroke();
+
+        ctx.strokeStyle = rope.lockedByColor ? '#6d1b1b' : '#c62828';
+        ctx.lineWidth = layout.isDualRow ? 5 : 6;
+        ctx.beginPath(); ctx.moveTo(anchorX, anchorY); ctx.quadraticCurveTo(midX, midY, endX, endY); ctx.stroke();
+
+        ctx.strokeStyle = 'rgba(255, 224, 130, 0.72)';
+        ctx.lineWidth = 1.8;
+        ctx.setLineDash([5, 5]);
+        ctx.beginPath(); ctx.moveTo(anchorX, anchorY); ctx.quadraticCurveTo(midX, midY, endX, endY); ctx.stroke();
+        ctx.setLineDash([]);
+
+        // 4 subtle golden capacity knot markers along the silk rope
+        for (let s = 0; s < CONFIG.beadsPerRope; s++) {
+          const sp = this.getBeadPos(rIdx, s, layout);
+          ctx.fillStyle = 'rgba(245, 204, 106, 0.35)';
+          ctx.beginPath();
+          ctx.arc(sp.x, sp.y, layout.isDualRow ? 3.5 : 4.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Pulsing golden landing ring on valid destination slot!
+        if (isValidDest && !isHoverTarget && rope.beads.length < CONFIG.beadsPerRope) {
+          const nextPos = this.getBeadPos(rIdx, rope.beads.length, layout);
+          ctx.save();
+          ctx.strokeStyle = `rgba(255, 232, 163, ${0.42 + 0.32 * Math.sin(now * 0.01)})`;
+          ctx.lineWidth = 2.2;
+          ctx.setLineDash([4, 4]);
+          ctx.beginPath();
+          ctx.arc(nextPos.x, nextPos.y, layout.beadSize * 0.38, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Ornate carved brass top clasp ring
+        if (loadedImages.ui_rope_clasp) {
+          const cw = layout.isDualRow ? 26 : 32;
+          const ch = layout.isDualRow ? 29 : 36;
+          ctx.save();
+          if (rope.restrictedColor) {
+            ctx.shadowColor = CHARM_MAP[rope.restrictedColor].glow;
+            ctx.shadowBlur = 12;
+          } else {
+            ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
+            ctx.shadowBlur = 5;
+          }
+          ctx.drawImage(loadedImages.ui_rope_clasp, anchorX - cw / 2, anchorY - ch / 2 + 2, cw, ch);
+          ctx.restore();
+        } else {
+          ctx.fillStyle = rope.restrictedColor ? CHARM_MAP[rope.restrictedColor].color : '#ffd54f';
+          ctx.strokeStyle = '#5d3a00';
+          ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.arc(anchorX, anchorY, 8.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        }
+
+        // Painted Base64 crimson silk tassel swinging with pendulum physics
+        ctx.translate(endX, endY);
+        ctx.rotate(rope.tasselAngle * 0.6);
+        if (loadedImages.prop_tassel) {
+          ctx.shadowColor = 'rgba(10, 2, 4, 0.55)';
+          ctx.shadowBlur = 6;
+          ctx.shadowOffsetY = 3;
+          ctx.drawImage(loadedImages.prop_tassel, -layout.tasselW / 2, -4, layout.tasselW, layout.tasselH);
+        }
+        ctx.restore();
+
+        // Ghost preview silhouette on hovered valid target rope!
+        if (isHoverTarget && this.dragging) {
+          const free = CONFIG.beadsPerRope - rope.beads.length;
+          const previewCount = Math.min(this.dragging.cluster.count, free);
+          ctx.save();
+          ctx.globalAlpha = 0.42 + 0.16 * Math.sin(now * 0.014);
+          for (let k = 0; k < previewCount; k++) {
+            const gp = this.getBeadPos(rIdx, rope.beads.length + k, layout);
+            this.drawCharmSprite(ctx, this.dragging.cluster.color, gp.x, gp.y, layout.beadSize * 0.94);
+          }
+          ctx.restore();
+        }
+
+        // Locked red-silk seal badge
+        if (rope.lockedByColor) {
+          const c = CHARM_MAP[rope.lockedByColor];
+          const sealY = anchorY + layout.ropeLength * 0.52;
+          const box = layout.isDualRow ? 50 : 64;
+          ctx.save();
+          ctx.fillStyle = 'rgba(42, 8, 12, 0.92)';
+          ctx.strokeStyle = c.glow;
+          ctx.lineWidth = 2.2;
+          ctx.beginPath(); ctx.roundRect(anchorX - box / 2, sealY - box / 2, box, box, 14); ctx.fill(); ctx.stroke();
+          const lockImg = loadedImages[c.assetKey];
+          if (lockImg) { ctx.globalAlpha = 0.72; ctx.drawImage(lockImg, anchorX - box * 0.34, sealY - box * 0.34, box * 0.68, box * 0.68); }
+          ctx.globalAlpha = 1;
+          if (loadedImages.prop_lock_seal) {
+            ctx.shadowColor = 'rgba(0, 0, 0, 0.6)';
+            ctx.shadowBlur = 6;
+            ctx.drawImage(loadedImages.prop_lock_seal, anchorX - box * 0.38, sealY - 2, box * 0.76, box * 0.56);
+          }
+          ctx.restore();
+          continue;
+        }
+
+        // Draw beads with per-bead squash/stretch & 3D flip reveal!
+        const movable = getMovableCluster(rope);
+        rope.beads.forEach((bead, bIdx) => {
+          if (bead.inFlight) return;
+          if (this.dragging && this.dragging.moved && this.dragging.fromIdx === rIdx && bIdx >= this.dragging.cluster.startIndex) return;
+
+          const pos = this.getBeadPos(rIdx, bIdx, layout);
+          let drawY = pos.y;
+          let sx = bead.scaleX;
+          let sy = bead.scaleY;
+
+          if (isSelected && movable && bIdx >= movable.startIndex) {
+            drawY += 9 + Math.sin(now * 0.013) * 3;
+            sx *= 1.1;
+            sy *= 1.1;
+          }
+
+          let spriteKey = bead.hidden ? 'mystery' : bead.color;
+          if (bead.flipT < 1) {
+            const flipScaleX = Math.abs(Math.cos(bead.flipT * Math.PI));
+            sx *= Math.max(0.08, flipScaleX);
+            if (bead.flipT < 0.5) spriteKey = 'mystery';
+          }
+
+          this.drawCharmSprite(ctx, spriteKey, pos.x, drawY, layout.beadSize, sx, sy, rope.swayAngle * 0.35);
+        });
+      }
+    }
+  }
+
+  drawCharmSprite(ctx, colorOrMystery, x, y, size, sx = 1, sy = 1, rot = 0, lifted = false) {
     const key = colorOrMystery === 'mystery' ? 'charm_mystery' : CHARM_MAP[colorOrMystery].assetKey;
     const img = loadedImages[key];
     ctx.save();
     ctx.translate(x, y);
     if (rot) ctx.rotate(rot);
     if (sx !== 1 || sy !== 1) ctx.scale(sx, sy);
-    ctx.shadowColor = 'rgba(14, 3, 6, 0.62)';
-    ctx.shadowBlur = 12;
-    ctx.shadowOffsetY = 6;
+    ctx.shadowColor = lifted ? 'rgba(10, 2, 4, 0.78)' : 'rgba(14, 3, 6, 0.62)';
+    ctx.shadowBlur = lifted ? 18 : 10;
+    ctx.shadowOffsetY = lifted ? 12 : 5;
     if (img) ctx.drawImage(img, -size / 2, -size / 2, size, size);
     ctx.restore();
   }
@@ -1181,31 +1309,28 @@ class HuachuanGame {
       const t = Math.min(1, (now - f.startTime) / f.duration);
       const ease = 1 - Math.pow(1 - t, 3);
       const ctrlX = (f.startPos.x + f.endPos.x) / 2;
-      const ctrlY = Math.min(f.startPos.y, f.endPos.y) - 105;
+      const ctrlY = Math.min(f.startPos.y, f.endPos.y) - 82;
       const inv = 1 - ease;
       const x = inv * inv * f.startPos.x + 2 * inv * ease * ctrlX + ease * ease * f.endPos.x;
       const y = inv * inv * f.startPos.y + 2 * inv * ease * ctrlY + ease * ease * f.endPos.y;
 
-      // Glowing golden ribbon arc trail
       ctx.save();
-      ctx.strokeStyle = 'rgba(255, 224, 130, 0.52)';
-      ctx.lineWidth = 4.5 * (1 - t * 0.5);
+      ctx.strokeStyle = 'rgba(255, 224, 130, 0.55)';
+      ctx.lineWidth = 4 * (1 - t * 0.5);
       ctx.lineCap = 'round';
       ctx.beginPath(); ctx.moveTo(f.startPos.x, f.startPos.y); ctx.quadraticCurveTo(ctrlX, ctrlY, x, y); ctx.stroke();
       ctx.restore();
 
-      const stretch = 1 + Math.sin(t * Math.PI) * 0.18;
-      this.drawCharmSprite(ctx, f.color, x, y, layout.beadSize, stretch, 1 / Math.sqrt(stretch), f.dir * Math.sin(t * Math.PI) * 0.22);
+      const stretch = 1 + Math.sin(t * Math.PI) * 0.16;
+      this.drawCharmSprite(ctx, f.color, x, y, layout.beadSize, stretch, 1 / Math.sqrt(stretch), f.dir * Math.sin(t * Math.PI) * 0.2, true);
     }
   }
 
-  // 3-Phase AAA Bouquet Animation: 4 beads zip tight -> golden glow -> launch into top medallion
   drawZippingBouquets(ctx, now) {
     const layout = this.getLayout();
     for (const z of this.zippingBouquets) {
       const elapsed = now - z.startTime;
       if (elapsed < z.tightenDur) {
-        // Phase 1: Zip tightly together toward center
         const t = elapsed / z.tightenDur;
         const ease = t * t * (3 - 2 * t);
         for (const p of z.beadStartPositions) {
@@ -1214,12 +1339,11 @@ class HuachuanGame {
           this.drawCharmSprite(ctx, z.color, x, y, layout.beadSize * (1 + ease * 0.12));
         }
       } else {
-        // Phase 3: Launch glowing bouquet cluster up to exact medallion slot
         const t = Math.min(1, (elapsed - z.tightenDur) / z.launchDur);
         const ease = 1 - Math.pow(1 - t, 3);
         const x = z.centerPos.x + (z.rackPos.x - z.centerPos.x) * ease;
         const y = z.centerPos.y + (z.rackPos.y - z.centerPos.y) * ease - Math.sin(t * Math.PI) * 65;
-        const size = (layout.beadSize * 1.18) * (1 - t * 0.56);
+        const size = (layout.beadSize * 1.18) * (1 - t * 0.58);
 
         ctx.save();
         ctx.globalCompositeOperation = 'lighter';
@@ -1235,20 +1359,29 @@ class HuachuanGame {
   drawDragPreview(ctx) {
     if (!this.dragging || !this.dragging.moved) return;
     const layout = this.getLayout();
-    const { cluster, curX, curY, hoverToIdx, tilt } = this.dragging;
+    const { cluster, curX, curY, trailX, trailY, hoverToIdx, tilt } = this.dragging;
 
+    let drawBaseX = curX;
+    let drawBaseY = curY;
     if (hoverToIdx !== -1) {
       const targetPos = this.getBeadPos(hoverToIdx, this.state.ropes[hoverToIdx].beads.length, layout);
+      // Gentle magnetic pull toward the exact target landing slot!
+      drawBaseX = curX * 0.72 + targetPos.x * 0.28;
+      drawBaseY = curY * 0.72 + targetPos.y * 0.28;
       ctx.save();
-      ctx.setLineDash([8, 6]);
+      ctx.setLineDash([7, 5]);
       ctx.strokeStyle = '#ffe8a3';
-      ctx.lineWidth = 3.5;
-      ctx.beginPath(); ctx.moveTo(curX, curY); ctx.lineTo(targetPos.x, targetPos.y); ctx.stroke();
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(drawBaseX, drawBaseY); ctx.lineTo(targetPos.x, targetPos.y); ctx.stroke();
       ctx.restore();
     }
 
-    for (let k = 0; k < cluster.count; k++) {
-      this.drawCharmSprite(ctx, cluster.color, curX, curY - k * 36, layout.beadSize * 1.08, 1.04, 0.96, tilt);
+    const lagX = trailX - curX;
+    const lagY = trailY - curY;
+    for (let k = cluster.count - 1; k >= 0; k--) {
+      const bx = drawBaseX + lagX * (k * 0.32);
+      const by = drawBaseY - k * 30 + lagY * (k * 0.22);
+      this.drawCharmSprite(ctx, cluster.color, bx, by, layout.beadSize * 1.1, 1.04, 0.96, tilt, true);
     }
   }
 
@@ -1257,7 +1390,7 @@ class HuachuanGame {
     const layout = this.getLayout();
     const p1 = this.getBeadPos(this.hintArc.from, Math.max(0, this.state.ropes[this.hintArc.from].beads.length - 1), layout);
     const p2 = this.getBeadPos(this.hintArc.to, this.state.ropes[this.hintArc.to].beads.length, layout);
-    const ctrlX = (p1.x + p2.x) / 2, ctrlY = Math.min(p1.y, p2.y) - 105;
+    const ctrlX = (p1.x + p2.x) / 2, ctrlY = Math.min(p1.y, p2.y) - 90;
     ctx.save();
     ctx.strokeStyle = `rgba(255, 224, 130, ${0.55 + 0.45 * Math.sin(now * 0.01)})`;
     ctx.lineWidth = 5; ctx.setLineDash([12, 8]); ctx.lineDashOffset = -(now * 0.06);
